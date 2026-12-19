@@ -31,6 +31,11 @@ public final class CapPolicy {
     }
     public static Decision choose(ChessGame.Position root,List<StockfishPrecision.Candidate> candidates,
                                   Integer cap,Map<String,String> pvs){
+        return choose(root,candidates,cap,0,pvs);
+    }
+    public static Decision choose(ChessGame.Position root,List<StockfishPrecision.Candidate> candidates,
+                                  Integer center,int margin,Map<String,String> pvs){
+        Integer cap=center==null?null:Integer.valueOf(center+Math.max(0,Math.min(50,margin)));
         if(candidates.isEmpty())throw new IllegalArgumentException("Aucun coup évalué");
         List<StockfishPrecision.Candidate> sorted=new ArrayList<>(candidates);
         sorted.sort(Comparator.comparingInt((StockfishPrecision.Candidate m)->m.scoreCp)

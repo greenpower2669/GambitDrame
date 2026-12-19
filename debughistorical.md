@@ -187,3 +187,11 @@
 
 ## GD-019 — Retour visuel et mesure
 L’essai 0.4.9 s’ouvre sur le téléphone de Fab ; appréciation du curseur et des pions, mais ensemble encore difficile à lire. Le test numérique mesure un contraste minimal de 4,5:1 entre coordonnées et fond ; il ne remplace pas l’essai visuel du joueur. Les tests de geste couvrent toucher, glisser et annuler ; le défilement et l’ergonomie sont encore à vérifier sur appareil.
+
+## GD-020 — Vérification et limites
+Suite JVM : couvrait déjà les repères visuels et nouveaux tests pour le PGN
+(commentaires, variantes, roques, promotions, mat et désambiguïsation), la
+sortie de ligne et la marge bornée. Un vrai PGN fourni par Fab a été relu localement
+sur ses 50 demi-coups, sans ajouter ses données au dépôt public. L’essai ne
+gère pas un ensemble de plusieurs parties ni les arbres annotés. La vérification
+sur Samsung reste à faire.

@@ -61,6 +61,11 @@ public final class MainActivity extends Activity {
     private TextView gaugeLegend;
     private Integer trialCeiling;
     private int trialDepth=10;
+    private int trialMargin;
+    private Button mainSoundButton,fullSoundButton;
+    private PgnLine atelierLine;
+    private String atelierSource="";
+    private boolean atelierViewing, atelierBotWhite;
     private boolean ceilingDragging;
     private JSONObject sacrificeRecords=new JSONObject();
 
@@ -130,6 +135,7 @@ public final class MainActivity extends Activity {
         int savedCeiling=prefs.getInt("gdTrialCeiling",-1);
         trialCeiling=savedCeiling<0?null:Math.min(800,savedCeiling);
         trialDepth=Math.max(6,Math.min(16,prefs.getInt("gdTrialDepth",10)));
+        trialMargin=Math.max(0,Math.min(50,prefs.getInt("gdTrialMargin",0)));
         try{sacrificeRecords=new JSONObject(prefs.getString("gdTrialJournal","{}"));}
         catch(org.json.JSONException ignored){sacrificeRecords=new JSONObject();}
         if(!prefs.getBoolean("gd-v041-preset",false)){
@@ -167,7 +173,9 @@ public final class MainActivity extends Activity {
         humanPolicy=new HumanPolicy(targetRating,seed,aggression);
         explorer=new LichessOpeningExplorer(this);
         restore();
+        restoreAtelierMode();
         review.setHistorySize(moves.size());
+        if(atelierViewing)review.seek(0);
         ScrollView scroller=new ScrollView(this);
         scroller.setFillViewport(true);
         LinearLayout root=new LinearLayout(this);
@@ -209,6 +217,8 @@ public final class MainActivity extends Activity {
         root.addView(essentials);
         button(essentials,"Plein écran",this::openFullscreenBoard);
         button(essentials,"⚙ Réglages",this::showPlaySettings);
+        mainSoundButton=addSoundButton(essentials);
+        button(root,"Atelier PGN",this::showPgnTools);
         button(root,"Journal des sacrifices",this::showSacrificeJournal);
         tacticalCheck=new CheckBox(this);
         tacticalCheck.setText("Garde-fou tactique (profondeur 11 → 12, toutes pièces)");
@@ -288,6 +298,7 @@ public final class MainActivity extends Activity {
         root.addView(voiceToggle);
         voiceToggle.setOnCheckedChangeListener((button,on)->{
             if(audio!=null)audio.setVoiceOn(on);
+            labelSound(mainSoundButton);labelSound(fullSoundButton);
         });
         TextView speakerLabel=label(root,"Choisir une voix Piper française",15);
         Spinner speakers=new Spinner(this);
@@ -314,6 +325,7 @@ public final class MainActivity extends Activity {
         root.addView(soundToggle);
         soundToggle.setOnCheckedChangeListener((button,on)->{
             if(audio!=null)audio.setSoundsOn(on);
+            labelSound(mainSoundButton);labelSound(fullSoundButton);
         });
         // Historical autoEvalSpeech preference remains stored for reversibility;
         // GD-015 requires no automatic score/variation announcements.
@@ -719,11 +731,12 @@ public final class MainActivity extends Activity {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         area.addView(controls);
         button(controls,"⚙ Réglages",this::showPlaySettings);
+        fullSoundButton=addSoundButton(controls);
         button(controls,"Quitter ⤢",dialog::dismiss);
         dialog.setContentView(area);
         dialog.setOnDismissListener(d->{
             if(fullscreenChessView!=null)fullscreenChessView.cancelGesture();
-            fullscreenDialog=null;fullscreenChessView=null;fullscreenArrowsButton=null;
+            fullscreenDialog=null;fullscreenChessView=null;fullscreenArrowsButton=null;fullSoundButton=null;
             if(chessView!=null)chessView.invalidate();
         });
         dialog.show();
@@ -747,8 +760,8 @@ public final class MainActivity extends Activity {
     }
     private String depthLabel(){return "Profondeur "+trialDepth;}
     private String gaugeLegendText(){
-        return trialCeiling==null?"Plafond du bot : sans limite":
-            "Plafond du bot : "+String.format(java.util.Locale.FRANCE,"+%.2f",trialCeiling/100.0);
+        return trialCeiling==null?"Repère du bot : sans limite":
+            "Repère du bot : "+String.format(java.util.Locale.FRANCE,"+%.2f  ± %.2f",trialCeiling/100.0,trialMargin/100.0);
     }
     private android.text.SpannableString coloredGaugeLegend(){
         return new android.text.SpannableString(gaugeLegendText());
@@ -762,14 +775,14 @@ public final class MainActivity extends Activity {
     }
     private void showPlaySettings(){
         String[] items={gaugeLegendText(),depthLabel(),
-            prefs.getBoolean("voiceOn",true)?"Couper la voix":"Activer la voix",
+            "Atelier PGN",
             arrowMode?"Quitter le mode flèches":"Tracer des flèches",
             "Effacer les flèches","Journal des sacrifices"};
         new AlertDialog.Builder(this).setTitle("Réglages de la partie")
             .setItems(items,(d,which)->{
                 if(which==0)chooseCeiling();
                 else if(which==1)chooseDepth();
-                else if(which==2&&audio!=null)audio.setVoiceOn(!prefs.getBoolean("voiceOn",true));
+                else if(which==2)showPgnTools();
                 else if(which==3)setArrowMode(!arrowMode);
                 else if(which==4){annotations.clear();invalidateAllBoards();}
                 else if(which==5)showSacrificeJournal();
@@ -792,14 +805,166 @@ public final class MainActivity extends Activity {
         reviseTrialSearch();
     }
     private void chooseCeiling(){
-        final String[] choices=new String[34];
-        for(int i=0;i<33;i++)choices[i]=String.format(java.util.Locale.FRANCE,"+%.2f",i/4.0);
-        choices[33]="Sans limite";
-        new AlertDialog.Builder(this).setTitle("Avantage maximal du bot")
-            .setSingleChoiceItems(choices,trialCeiling==null?33:trialCeiling/25,(dialog,which)->{
-                setCeiling(which==33?null:which*25);
-                dialog.dismiss();
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(10),dp(20),dp(6));
+        TextView capLabel=label(form,"",19);
+        SeekBar capBar=new SeekBar(this);
+        capBar.setMax(33);capBar.setProgress(trialCeiling==null?33:trialCeiling/25);
+        capBar.setContentDescription("Repère d’avantage du bot");
+        form.addView(capBar);
+        TextView marginLabel=label(form,"",19);
+        SeekBar marginBar=new SeekBar(this);
+        marginBar.setMax(10);marginBar.setProgress(trialMargin/5);
+        marginBar.setContentDescription("Marge plus ou moins autour du repère, maximum un demi-pion");
+        form.addView(marginBar);
+        Runnable show=()->{
+            boolean unlimited=capBar.getProgress()==33;
+            capLabel.setText(unlimited?"Repère : sans limite":
+                String.format(java.util.Locale.FRANCE,"Repère : +%.2f",capBar.getProgress()/4.0));
+            marginLabel.setText(unlimited?"Marge inactive sans limite":
+                String.format(java.util.Locale.FRANCE,"Marge : ± %.2f",marginBar.getProgress()/20.0));
+            marginBar.setEnabled(!unlimited);
+        };
+        SeekBar.OnSeekBarChangeListener labels=new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int progress,boolean user){show.run();}
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+        };
+        capBar.setOnSeekBarChangeListener(labels);marginBar.setOnSeekBarChangeListener(labels);show.run();
+        new AlertDialog.Builder(this).setTitle("Repère et marge du bot").setView(form)
+            .setPositiveButton("Appliquer",(d,w)->{
+                trialMargin=marginBar.getProgress()*5;
+                prefs.edit().putInt("gdTrialMargin",trialMargin).apply();
+                setCeiling(capBar.getProgress()==33?null:capBar.getProgress()*25);
             }).setNegativeButton("Annuler",null).show();
+    }
+    private Button addSoundButton(LinearLayout parent){
+        Button b=new Button(this);
+        parent.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+        labelSound(b);
+        b.setOnClickListener(v->toggleAllSound());
+        return b;
+    }
+    private void labelSound(Button b){
+        if(b==null)return;
+        boolean on=prefs.getBoolean("voiceOn",true)||prefs.getBoolean("soundsOn",true);
+        b.setText(on?"Son : oui":"Son : non");
+        b.setContentDescription(on?"Couper la voix et les effets":"Rétablir la voix et les effets");
+    }
+    private void toggleAllSound(){
+        if(audio==null)return;
+        if(audio.voiceOn()||audio.soundsOn()){
+            prefs.edit().putBoolean("gdBeforeMuteVoice",audio.voiceOn())
+                .putBoolean("gdBeforeMuteEffects",audio.soundsOn()).apply();
+            audio.setVoiceOn(false);audio.setSoundsOn(false);
+            if(speechPending)releaseSpeechGate(speechSequence,"mode silencieux");
+        }else{
+            audio.setVoiceOn(prefs.getBoolean("gdBeforeMuteVoice",true));
+            audio.setSoundsOn(prefs.getBoolean("gdBeforeMuteEffects",true));
+        }
+        labelSound(mainSoundButton);labelSound(fullSoundButton);
+    }
+    private boolean botWhite(){return atelierLine!=null&&!atelierViewing&&atelierBotWhite;}
+    private boolean botTurn(){return current().white==botWhite();}
+    private void restoreAtelierMode(){
+        String raw=prefs.getString("gdAtelierPgn","");
+        if(raw.isBlank())return;
+        try{
+            atelierLine=PgnLine.parse(raw);atelierSource=raw;
+            atelierViewing=prefs.getBoolean("gdAtelierViewing",true);
+            atelierBotWhite=prefs.getBoolean("gdAtelierWhite",false);
+        }catch(IllegalArgumentException ex){
+            prefs.edit().remove("gdAtelierPgn").remove("gdAtelierViewing").apply();
+        }
+    }
+    private void showPgnTools(){
+        String[] items=atelierLine==null?new String[]{"Coller un PGN"}:new String[]{
+            "Coller un autre PGN","Revoir la ligne originale","Rejouer les Blancs depuis la position",
+            "Rejouer les Noirs depuis la position","Revenir à la partie précédente"};
+        new AlertDialog.Builder(this).setTitle("Atelier PGN").setItems(items,(d,which)->{
+            if(which==0)pasteAtelierPgn();
+            else if(which==1)showAtelierReview();
+            else if(which==2||which==3)startAtelierAt(atelierViewing?review.ply():0,which==3);
+            else if(which==4)closeAtelier();
+        }).setNegativeButton("Fermer",null).show();
+    }
+    private void pasteAtelierPgn(){
+        final EditText input=new EditText(this);
+        input.setMinLines(6);input.setHint("Coller la partie au format PGN");
+        input.setGravity(Gravity.TOP|Gravity.START);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Importer un PGN")
+            .setView(input).setPositiveButton("Ouvrir",null).setNegativeButton("Annuler",null).create();
+        dialog.setOnShowListener(x->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{
+                String raw=input.getText().toString();
+                PgnLine parsed=PgnLine.parse(raw);
+                if(atelierLine==null&&!prefs.contains("gdAtelierPrevious")){
+                    JSONObject snapshot=new JSONObject();
+                    snapshot.put("fen",positions.get(0).fen())
+                        .put("moves",android.text.TextUtils.join(" ",moves))
+                        .put("journal",sacrificeRecords.toString()).put("bot",botEnabled);
+                    prefs.edit().putString("gdAtelierPrevious",snapshot.toString()).apply();
+                }
+                atelierLine=parsed;atelierSource=raw;
+                dialog.dismiss();showAtelierReview();
+            }catch(IllegalArgumentException|org.json.JSONException ex){
+                input.setError(ex.getMessage());
+            }
+        }));
+        dialog.show();
+    }
+    private void stopForAtelier(){
+        clearSpeechGate("atelier PGN");handler.removeCallbacks(botRunnable);
+        if(stockfishBridge!=null)stockfishBridge.cancelGuard();
+        if(trialMode)exitTrial();
+        leaveReview();revision++;failedBotRevision=-1;selected=-1;annotations.clear();
+    }
+    private void useAtelierPrefix(int ply){
+        positions.clear();positions.addAll(atelierLine.positions.subList(0,ply+1));
+        moves.clear();moves.addAll(atelierLine.moves.subList(0,ply));
+        sacrificeRecords=new JSONObject();
+        review.setHistorySize(ply);
+    }
+    private void persistAtelier(){
+        prefs.edit().putString("baseFen",positions.get(0).fen())
+            .putString("gdAtelierPgn",atelierSource).putBoolean("gdAtelierViewing",atelierViewing)
+            .putBoolean("gdAtelierWhite",atelierBotWhite).apply();
+        persist();
+    }
+    private void showAtelierReview(){
+        if(atelierLine==null)return;
+        stopForAtelier();atelierViewing=true;useAtelierPrefix(atelierLine.moves.size());
+        persistAtelier();manualSeek(0);
+    }
+    private void startAtelierAt(int ply,boolean botIsWhite){
+        if(atelierLine==null)return;
+        stopForAtelier();atelierViewing=false;atelierBotWhite=botIsWhite;
+        useAtelierPrefix(Math.max(0,Math.min(atelierLine.moves.size(),ply)));
+        botEnabled=true;if(botSwitch!=null)botSwitch.setChecked(true);
+        persistAtelier();refresh();analyzeDisplayed();scheduleBot();
+    }
+    private void closeAtelier(){
+        String raw=prefs.getString("gdAtelierPrevious","");
+        try{
+            JSONObject snapshot=new JSONObject(raw);
+            String fen=snapshot.getString("fen"),historyValue=snapshot.getString("moves");
+            JSONObject oldJournal=new JSONObject(snapshot.getString("journal"));
+            stopForAtelier();atelierLine=null;atelierSource="";atelierViewing=false;atelierBotWhite=false;
+            sacrificeRecords=oldJournal;
+            prefs.edit().remove("gdAtelierPgn").remove("gdAtelierPrevious")
+                .remove("gdAtelierViewing").remove("gdAtelierWhite")
+                .putString("baseFen",fen).putString("history",historyValue)
+                .putString("gdTrialJournal",oldJournal.toString()).apply();
+            restore();review.setHistorySize(moves.size());
+            botEnabled=snapshot.optBoolean("bot",true);
+            if(botSwitch!=null)botSwitch.setChecked(botEnabled);
+            refresh();analyzeDisplayed();scheduleBot();
+        }catch(org.json.JSONException|IllegalArgumentException ex){
+            new AlertDialog.Builder(this).setTitle("Partie précédente indisponible")
+                .setMessage("L’atelier est conservé. Aucune partie n’a été effacée.")
+                .setPositiveButton("Fermer",null).show();
+        }
     }
     private void writeSacrifice(int ply,CapPolicy.Decision decision){
         if(decision==null||!decision.sacrifice)return;
@@ -1178,6 +1343,7 @@ public final class MainActivity extends Activity {
         review.live();
     }
     private void resumeGame(){
+        if(atelierViewing){showPgnTools();return;}
         if(trialMode)exitTrial();
         leaveReview();
         revision++;
@@ -1310,7 +1476,7 @@ public final class MainActivity extends Activity {
             if(audio!=null)audio.say("Partie terminée.");
             return;
         }
-        if(!trialMode&&botEnabled&&!current().white){
+        if(!trialMode&&botEnabled&&botTurn()){
             Toast.makeText(this,"Tour du bot",Toast.LENGTH_SHORT).show();
             if(audio!=null)audio.say("Au tour des noirs.");
             return;
@@ -1328,7 +1494,7 @@ public final class MainActivity extends Activity {
             Toast.makeText(this,"Appuyer sur Reprendre la partie pour jouer",Toast.LENGTH_SHORT).show();
             return;
         }
-        if(!trialMode&&(finished()||(botEnabled&&!current().white)))return;
+        if(!trialMode&&(finished()||(botEnabled&&botTurn())))return;
         ChessGame.Position p=displayed();
         char c=p.board[sq];
         if(selected<0){
@@ -1362,12 +1528,12 @@ public final class MainActivity extends Activity {
     }
     private void scheduleBot(){
         handler.removeCallbacks(botRunnable);
-        if(studyBusy||ceilingDragging)return;
-        if(!trialMode&&!review.reviewing()&&botEnabled&&revision!=failedBotRevision&&!current().white&&!finished())
+        if(studyBusy||ceilingDragging||atelierViewing)return;
+        if(!trialMode&&!review.reviewing()&&botEnabled&&revision!=failedBotRevision&&botTurn()&&!finished())
             handler.postDelayed(botRunnable,300);
     }
     private void botMove(){
-        if(studyBusy||ceilingDragging||botRunning||trialMode||review.reviewing()||!botEnabled||current().white||finished())return;
+        if(studyBusy||ceilingDragging||atelierViewing||botRunning||trialMode||review.reviewing()||!botEnabled||!botTurn()||finished())return;
         final ChessGame.Position initial=current();
         final long expectedRevision=revision;
         final int ply=moves.size();
@@ -1385,7 +1551,8 @@ public final class MainActivity extends Activity {
         final int recoveryGoal=recoveryGoalCp;
         final int redCp=gaugeRedCp,greenCp=gaugeGreenCp;
         final Integer cap=trialCeiling;
-        final int depth=trialDepth;
+        final int margin=trialMargin,depth=trialDepth;
+        final String modelMove=atelierLine==null?null:atelierLine.recordedReply(initial,ply);
         if(stockfishBridge!=null)stockfishBridge.setOpeningContext(
             OpeningTheory.measure(moves).name);
         engineLog.record("TURN","START ply="+ply+" rev="+expectedRevision+
@@ -1401,8 +1568,10 @@ public final class MainActivity extends Activity {
             String chosenUci=null,detail=null,error=null;
             StockfishOpponent.Result engineResult=null;
             try{
-                if(engineMode==1){
-                    StockfishOpponent.Result result=stockfishBridge.chooseWithCap(initial,cap,depth);
+                if(modelMove!=null){
+                    chosenUci=modelMove;detail="Coup d’origine du PGN";
+                }else if(engineMode==1){
+                    StockfishOpponent.Result result=stockfishBridge.chooseWithCap(initial,cap,margin,depth);
                     engineResult=result;
                     if(result!=null){
                         chosenUci=result.uci;detail=result.details;
@@ -1426,7 +1595,7 @@ public final class MainActivity extends Activity {
             final Runnable applyComputedMove=()->{
                 botRunning=false;
                 if(trialMode||review.reviewing()||revision!=expectedRevision||!botEnabled||
-                   current().white||!current().fen().equals(initial.fen())||opponentMode!=engineMode){
+                   !botTurn()||!current().fen().equals(initial.fen())||opponentMode!=engineMode){
                     engineLog.record("STALE","Discarded pending move="+moveUci+
                         " oldRev="+expectedRevision+" newRev="+revision+
                         " expectedFen="+initial.fen()+" nowFen="+current().fen());
@@ -1451,7 +1620,7 @@ public final class MainActivity extends Activity {
                             guardPreviewWhiteCp=resolvedResult.projectedWhiteCp;
                             guardPreviewBestWhiteCp=resolvedResult.bestWhiteCp;
                             guardInfo.setText(resolvedResult.capDecision!=null&&
-                                resolvedResult.capDecision.over?"Plafond dépassé : aucun coup admissible sous le repère.":
+                                resolvedResult.capDecision.over?"Marge dépassée : aucun coup admissible sous sa limite.":
                                 "Jauge d’évaluation · profondeur "+depth);
                         }
                         if(resolvedResult!=null)writeSacrifice(ply,resolvedResult.capDecision);
@@ -1479,6 +1648,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void reset(){
+        if(atelierLine!=null){showAtelierReview();return;}
         clearSpeechGate("nouvelle partie");
         if(stockfishBridge!=null)stockfishBridge.resetPlan();
         engineLog.record("NEW_GAME","New game; kept settings opponent="+opponentMode+
@@ -1499,12 +1669,13 @@ public final class MainActivity extends Activity {
         scheduleBot();
     }
     private void undo(){
+        if(atelierViewing){manualSeek(review.ply()-1);return;}
         clearSpeechGate("annulation");
         if(trialMode){undoTrial();return;}
         leaveReview();
         revision++;
         handler.removeCallbacks(botRunnable);
-        int count=botEnabled&&current().white?2:1;
+        int count=botEnabled&&!botTurn()?2:1;
         while(count-->0&&!moves.isEmpty()){
             sacrificeRecords.remove(Integer.toString(moves.size()-1));
             moves.remove(moves.size()-1);positions.remove(positions.size()-1);
@@ -1515,6 +1686,7 @@ public final class MainActivity extends Activity {
         scheduleBot();
     }
     private void importFen(){
+        if(atelierLine!=null){showPgnTools();return;}
         final EditText input=new EditText(this);
         input.setSingleLine(false);
         input.setMinLines(3);
@@ -1543,6 +1715,7 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
     private void loadOpening(){
+        if(atelierLine!=null){showPgnTools();return;}
         reset();
         for(String m:new String[]{"d2d4","d7d5","c2c4"}){
             ChessGame.Position p=ChessGame.play(current(),m);
@@ -1870,7 +2043,9 @@ public final class MainActivity extends Activity {
     }
     private void clearSpeechGate(String why){
         ++speechSequence;
-        speechPending=false;waitingBotApply=null;
+        speechPending=false;
+        if(waitingBotApply!=null)botRunning=false;
+        waitingBotApply=null;
         if(engineLog!=null)engineLog.record("VOICE_CANCEL",why);
     }
     private final class ChessView extends View {
@@ -1984,7 +2159,15 @@ public final class MainActivity extends Activity {
             float cut=(float)(h*(1.0-whiteFraction));
             paint.setColor(0xffd0a332);
             canvas.drawRect(1,Math.max(0,cut-dp(1)),bar,Math.min(h,cut+dp(1)),paint);
-            float y=trialCeiling==null?dp(12):(float)(h*(1-EvaluationScale.whiteFraction(-trialCeiling,null)));
+            int side=botWhite()?1:-1;
+            if(trialCeiling!=null&&trialMargin>0){
+                float a=(float)(h*(1-EvaluationScale.whiteFraction(side*(trialCeiling-trialMargin),null)));
+                float b=(float)(h*(1-EvaluationScale.whiteFraction(side*(trialCeiling+trialMargin),null)));
+                paint.setColor(0x99e6b34c);
+                canvas.drawRect(1,Math.min(a,b),bar,Math.max(a,b),paint);
+            }
+            float y=trialCeiling==null?(botWhite()?h-dp(12):dp(12)):
+                (float)(h*(1-EvaluationScale.whiteFraction(side*trialCeiling,null)));
             drawColoredHandle(canvas,bar/2,y,0xffe6b34c,trialCeiling==null?"∞":"•",h);
         }
         @Override protected void onDraw(Canvas canvas){
@@ -2116,8 +2299,9 @@ public final class MainActivity extends Activity {
                 }
                 if(draggingCap&&(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP)){
                     float pos=Math.max(0,Math.min(1,e.getY()/Math.max(1f,getHeight())));
-                    Integer draft=pos<.047f?null:
-                        25*Math.max(0,Math.min(32,Math.round(-gaugeCpAt(pos)/25f)));
+                    boolean unlimited=botWhite()?pos>.953f:pos<.047f;
+                    Integer draft=unlimited?null:
+                        25*Math.max(0,Math.min(32,Math.round((botWhite()?1:-1)*gaugeCpAt(pos)/25f)));
                     if(action==MotionEvent.ACTION_UP){
                         draggingCap=false;ceilingDragging=false;
                         if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
@@ -2182,7 +2366,7 @@ public final class MainActivity extends Activity {
                 gesture=new BoardGesture(from,e.getX(),e.getY(),
                     android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop());
                 gestureMayDrag=piece!='.'&&Character.isUpperCase(piece)==displayed().white
-                    &&(trialMode||!review.reviewing()&&!finished()&&(!botEnabled||current().white));
+                    &&(trialMode||!review.reviewing()&&!finished()&&(!botEnabled||!botTurn()));
                 gestureRevision=revision;
                 ghostX=e.getX();ghostY=e.getY();
                 if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);

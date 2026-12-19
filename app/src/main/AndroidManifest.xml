@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET"/>
-  <application android:label="GambitDrame Repères" android:icon="@drawable/gd_icon"
+  <application android:label="GambitDrame Atelier" android:icon="@drawable/gd_icon"
       android:extractNativeLibs="true"
       android:usesCleartextTraffic="false"
       android:theme="@android:style/Theme.Material.Light.NoActionBar">

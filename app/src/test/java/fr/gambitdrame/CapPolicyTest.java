@@ -14,6 +14,10 @@ public final class CapPolicyTest {
         var moves=List.of(c("d2d4",280),c("e2e4",240),c("c2c4",210),c("g2g4",-250));
         eq("d2d4",CapPolicy.choose(start,moves,null,ordinary).move.uci);
         eq("e2e4",CapPolicy.choose(start,moves,250,ordinary).move.uci);
+        eq("d2d4",CapPolicy.choose(start,moves,250,30,ordinary).move.uci);
+        eq("e2e4",CapPolicy.choose(start,moves,250,20,ordinary).move.uci);
+        eq("d2d4",CapPolicy.choose(start,moves,null,20,ordinary).move.uci);
+        eq("e2e4",CapPolicy.choose(start,moves,220,500,ordinary).move.uci);
         var over=CapPolicy.choose(start,moves,100,ordinary);
         eq("c2c4",over.move.uci);eq(true,over.over);
         var root=ChessGame.fromFen("q3k3/8/8/8/3Q4/8/8/4K3 w - - 0 1");

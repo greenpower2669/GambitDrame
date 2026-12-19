@@ -174,3 +174,13 @@ L'adversaire humain doit échantillonner des coups humains réels, avec continui
 
 ## GD-019 — Jeu et accessibilité visuelle
 Palette vert/crème contrastée, pièces d’origine recolorées, coordonnées aux bords et repères distincts de départ, d’arrivée et de sélection. Le geste touche ou glisse une pièce ; le parent ne défile pas pendant le geste. Le plein écran et son engrenage conservent le plafond, la profondeur, la voix et le journal séparés de l’échiquier.
+
+## GD-020 — Atelier et tolérance
+Le PGN collé est validé hors ligne ; seule sa ligne principale est prise en
+compte. L’atelier conserve la partie locale précédente, permet de relire la
+source et de reprendre la main avec les Blancs ou Noirs. À demi-coup et position
+identiques, le coup adverse d’origine prime sur l’évaluation ; en dehors de la
+ligne, Stockfish reprend. Le plafond de l’essai normal est élargi par une marge
+de 0 à 0,50 pion, nulle au départ et inactive en mode Sans limite. Le filtre des
+sacrifices gratuits reste prioritaire. Le bouton Son coupe voix et effets et
+rétablit les choix précédents.

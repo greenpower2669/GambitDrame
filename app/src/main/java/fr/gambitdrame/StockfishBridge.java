@@ -81,7 +81,7 @@ public final class StockfishBridge {
         int searchDepth=12;
         boolean cappedTrial;
         Integer ceiling;
-        int trialDepth=10;
+        int trialDepth=10,trialMargin;
         final List<String> legal=new ArrayList<>();
         final Map<String,Integer> cp=new HashMap<>();
         final CountDownLatch latch=new CountDownLatch(1);
@@ -131,9 +131,9 @@ public final class StockfishBridge {
             maxDepth,recoveryGoalCp,tensorMode,redCp,greenCp);
         return runGuard(r);
     }
-    public StockfishOpponent.Result chooseWithCap(ChessGame.Position root,Integer ceiling,int depth)throws Exception{
+    public StockfishOpponent.Result chooseWithCap(ChessGame.Position root,Integer ceiling,int margin,int depth)throws Exception{
         GuardRequest r=new GuardRequest(root,100,0,false,0,0,0,12,0,false,250,-250);
-        r.cappedTrial=true;r.ceiling=ceiling;r.trialDepth=Math.max(6,Math.min(16,depth));
+        r.cappedTrial=true;r.ceiling=ceiling;r.trialMargin=margin;r.trialDepth=Math.max(6,Math.min(16,depth));
         return runGuard(r);
     }
     private StockfishOpponent.Result runGuard(GuardRequest r)throws Exception{
@@ -215,12 +215,12 @@ public final class StockfishBridge {
                     }
                     List<StockfishPrecision.Candidate> ranking=StockfishPrecision.normalize(r.legal,scores);
                     if(r.cappedTrial){
-                        CapPolicy.Decision cap=CapPolicy.choose(r.root,ranking,r.ceiling,r.pvLines);
+                        CapPolicy.Decision cap=CapPolicy.choose(r.root,ranking,r.ceiling,r.trialMargin,r.pvLines);
                         int sign=r.root.white?1:-1;
                         String detail="Profondeur "+r.searchDepth+" · "+cap.move.uci+
                             (cap.over?" · plafond dépassé pour préserver le jeu":"");
                         trace("CAP_DECISION",detail+" best="+cap.bestCp+" chosen="+cap.move.scoreCp+
-                            " plafond="+r.ceiling+" variante="+cap.pv+" preuve="+cap.evidence);
+                            " plafond="+r.ceiling+" marge="+r.trialMargin+" variante="+cap.pv+" preuve="+cap.evidence);
                         r.result=new StockfishOpponent.Result(cap.move.uci,cap.move.relativeQuality,
                             100,r.legal.size(),cap.move.scoreCp*sign,cap.bestCp*sign,
                             cap.bestCp-cap.move.scoreCp,80,cap.over,detail,cap);

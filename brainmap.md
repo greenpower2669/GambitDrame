@@ -179,3 +179,12 @@
 
 ## GD-019 — Palette, geste et menu
 `BoardPalette` (contraste testé) alimente `ChessView.onDraw` et `ClairPieces`. `BoardGesture` classe toucher, glisser ou annuler ; `ChessView` empêche l’interception du geste, dessine l’aperçu sous le doigt et appelle `choose` pour la légalité et la promotion. Une révision intervenue pendant le geste annule celui-ci. `showPlaySettings` donne les mêmes réglages depuis l’écran principal et le plein écran.
+
+## GD-020 — PGN et contrôles
+`PgnLine` lit SAN et FEN, ignore commentaires et variantes secondaires, et
+associe chaque demi-coup à une position légale. `MainActivity` gère la copie
+Atelier, l’instantané local et la couleur du bot ; le choix enregistré est
+utilisé seulement pour une position identique au même index, puis contrôlé par
+le chemin existant de révision et de légalité. `StockfishBridge` transporte
+plafond et marge vers `CapPolicy`. `showPlaySettings` donne accès à l’atelier
+depuis le plein écran ; le bouton Son est indépendant.

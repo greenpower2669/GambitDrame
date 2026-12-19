@@ -227,3 +227,9 @@ Les commits purement Markdown n'ont pas besoin de recompiler Android ; workflow 
 - [x] Palette et gestes intégrés ; suite JVM séparée du rendu.
 - [ ] Sur Samsung : comparer les six formes et coordonnées à distance de jeu, glisser une pièce en plein écran, vérifier le retour du menu sans déplacement involontaire.
 - [ ] La version `fr.gambitdrame.reperes` s’installe à côté de l’essai précédent ; les données et le réglage de l’ancien essai ne sont pas migrés.
+
+## GD-020 — Atelier
+- [x] Import PGN et suivi de la ligne principale, relecture puis reprise avec les Blancs ou les Noirs.
+- [x] Repère, marge bornée et bouton Son dans les deux vues.
+- [x] 16 suites JVM via `scripts/test-jvm.sh` ; PGN réel vérifié hors dépôt.
+- [ ] Samsung : coller un PGN, rejouer depuis le 20e coup, dévier puis vérifier le relais moteur ; couper et rétablir le son pendant une partie.

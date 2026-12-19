@@ -167,3 +167,8 @@ Référence v0.4.5 ; conserver toutes les fonctionnalités, réglages et sauvega
 ## GD-019 — Repères familiers et plein écran (Fab, 19 décembre 2026)
 - Après installation de l’essai, Fab aime le curseur et les pions mais trouve le plateau encore difficile à lire. Il demande des repères graphiques proches de son échiquier de référence, un plein écran stable pendant le glisser-déposer et des réglages sous un engrenage.
 - Statut : essai séparé du précédent. Pas de modification du moteur, du plafond ou de la profondeur dans ce lot ; aucun visuel tiers incorporé.
+
+## GD-020 — Atelier PGN, marge et son (Fab, 19 décembre 2026)
+- Importer un PGN, revoir les coups et rejouer depuis une position contre les coups d’origine aussi longtemps que celle-ci correspond.
+- Régler une petite marge de part et d’autre du repère sans confondre avantage et Elo. Pouvoir couper aisément le son dans la vue principale et le plein écran.
+- Essai Atelier sur la base de Repères, sans fusion dans la branche principale.
