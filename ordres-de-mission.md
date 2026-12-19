@@ -177,3 +177,6 @@ Référence v0.4.5 ; conserver toutes les fonctionnalités, réglages et sauvega
 Dans l’Atelier, Fab a constaté que rejouer avec les Noirs gardait les Blancs
 en bas. Retourner automatiquement le plateau lorsque les Noirs sont choisis,
 et permettre de le tourner à la main. Aucun changement dans les coups ou le moteur.
+
+## GD-022 — Retourner aussi la jauge (Fab, 19 décembre 2026)
+Afficher le blanc du côté des Blancs et le noir du côté des Noirs lorsque le plateau retourne, en conservant le sens, la valeur et l’usage des sélecteurs de plafond et de marge.

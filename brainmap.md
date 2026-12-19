@@ -194,3 +194,9 @@ depuis le plein écran ; le bouton Son est indépendant.
 et les touches. `file` et `rank` lisent les coordonnées écran. L’activité
 sauvegarde le choix, l’applique au début d’une reprise et restaure la vue
 précédente à la sortie de l’Atelier.
+
+## GD-022 — Jauge et geste
+`GaugeViewport` transforme la fraction des Blancs en ordonnée selon la vue.
+Sa projection alimente la jauge principale, le calcul anticipé et les deux
+bords de la marge ; l’inverse tactile restaure le score du camp du bot et le
+plafond. `BoardOrientation` reste distinct et ne touche ni au moteur ni à la position.

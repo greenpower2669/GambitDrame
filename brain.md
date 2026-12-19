@@ -190,3 +190,9 @@ Dans l’Atelier, choisir les Noirs place les Noirs en bas ; choisir les Blancs
 place les Blancs en bas. « Retourner l’échiquier » dans l’engrenage change la
 vue sans toucher à la partie. Les libellés, surlignages et gestes suivent le
 plateau ; le code couleur de la jauge reste inchangé.
+
+## GD-022 — Contrat de jauge
+Le plateau peut retourner sans altérer la valeur du score ni du plafond, la
+marge ou la profondeur. Les portions et lettres suivent les camps ; le
+sélecteur « sans limite » reste du côté vers lequel se déplace la coupure
+quand le bot domine, quel que soit son camp. Le moteur reçoit les mêmes valeurs.

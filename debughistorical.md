@@ -201,3 +201,9 @@ Fab rejoue une partie avec les Noirs mais, dans Atelier 0.4.11, le plateau
 reste orienté Blancs. Le test ajouté exerce les 64 correspondances
 écran–plateau ainsi que les coordonnées inversées. Le geste physique en
 plein écran reste à essayer sur Samsung.
+
+## GD-022 — Retour physique et vérification
+Fab voit le plateau orienté mais la jauge reste Blancs en bas, ce qui gêne
+l’identification de l’avantage. Le nouveau test parcourt tous les crans de
+plafond de 0 à 800 cp pour chacun des deux camps et des deux sens, y compris
+« sans limite ». Pas de résultat physique sur Samsung pour cette version.

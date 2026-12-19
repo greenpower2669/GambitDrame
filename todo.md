@@ -241,3 +241,9 @@ Les commits purement Markdown n'ont pas besoin de recompiler Android ; workflow 
 - [ ] Identité séparée `fr.gambitdrame.orientation` car l’ancien certificat privé
       d’essai n’est pas disponible dans cette session. Coller à nouveau le PGN
       dans l’application d’orientation ; Atelier existant laissé intact.
+
+## GD-022 — Suite
+- [x] Projection de jauge et inverse unifiés ; 18 suites JVM.
+- [ ] Sur Samsung : retourner un plateau avec une position déséquilibrée,
+      vérifier la couleur, le repère et la marge sans changer leurs valeurs.
+- [ ] Essai `fr.gambitdrame.jauge` installé séparément de l’APK Orientation.

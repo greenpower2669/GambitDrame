@@ -2110,13 +2110,6 @@ public final class MainActivity extends Activity {
             int width=MeasureSpec.getSize(w);
             setMeasuredDimension(width,Math.max(1,width-gaugeWidth));
         }
-        private int gaugeCpAt(float yFraction){
-            // Monotone bounded inverse to the graphical sigmoid. It keeps a
-            // finger on the same point of the gauge after a drag.
-            double fraction=Math.min(.979999,Math.max(.020001,1-yFraction));
-            double x=(.96/(fraction-.02))-1;
-            return (int)Math.round(-240.0*Math.log(x));
-        }
         private void drawColoredHandle(Canvas canvas,float x,float y,int color,String symbol,float height){
             float radius=dp(9);
             y=Math.max(radius+2,Math.min(height-radius-2,y));
@@ -2132,57 +2125,64 @@ public final class MainActivity extends Activity {
         }
         private void drawGauge(Canvas canvas,int boardSide){
             float h=boardSide,bar=gaugeWidth-3f;
+            float cut=(float)(h*GaugeViewport.cut(whiteFraction,boardFlipped));
             paint.setStyle(Paint.Style.FILL);
-            // Black on top and white on bottom regardless of who has the move.
             paint.setColor(Color.BLACK);
             canvas.drawRect(1,0,bar,h,paint);
             paint.setColor(Color.WHITE);
-            canvas.drawRect(1,(float)(h*(1.0-whiteFraction)),bar,h,paint);
+            if(boardFlipped)canvas.drawRect(1,0,bar,cut,paint);
+            else canvas.drawRect(1,cut,bar,h,paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(2));
             paint.setColor(0xff4b514f);
             canvas.drawRect(1,1,bar,h-1,paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setTextSize(dp(14));
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-            paint.setColor(Color.WHITE);
-            canvas.drawText("N",bar/2,dp(17),paint);
-            paint.setColor(Color.BLACK);
-            canvas.drawText("B",bar/2,h-dp(7),paint);
-            // Narrow independent gauge immediately adjacent to the main gauge.
-            // Projected evaluation depth12 is drawn vertically with its own split,
-            // while the main evaluation remains depth11.
             if(guardFraction!=null){
                 float gLeft=bar-dp(11),gRight=bar-dp(2);
+                float guardCut=(float)(h*GaugeViewport.cut(guardFraction,boardFlipped));
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(0xff173e48);
                 canvas.drawRect(gLeft,0,gRight,h,paint);
                 paint.setColor(0xffb7eff0);
-                canvas.drawRect(gLeft,(float)(h*(1-guardFraction)),gRight,h,paint);
+                if(boardFlipped)canvas.drawRect(gLeft,0,gRight,guardCut,paint);
+                else canvas.drawRect(gLeft,guardCut,gRight,h,paint);
                 paint.setColor(0xffed9a25);
-                float guardCut=(float)(h*(1-guardFraction));
                 canvas.drawRect(gLeft-dp(1),guardCut-dp(1),gRight+dp(1),guardCut+dp(1),paint);
                 if(bestFraction!=null){
-                    float bestY=(float)(h*(1-bestFraction));
+                    float bestY=(float)(h*GaugeViewport.cut(bestFraction,boardFlipped));
                     paint.setColor(0xffff5b6a);
                     canvas.drawRect(gLeft-dp(2),bestY-dp(1),gRight+dp(1),bestY+dp(1),paint);
                 }
             }
-            // Clear split marker makes small shifts perceptible.
-            float cut=(float)(h*(1.0-whiteFraction));
+            paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xffd0a332);
             canvas.drawRect(1,Math.max(0,cut-dp(1)),bar,Math.min(h,cut+dp(1)),paint);
-            int side=botWhite()?1:-1;
             if(trialCeiling!=null&&trialMargin>0){
-                float a=(float)(h*(1-EvaluationScale.whiteFraction(side*(trialCeiling-trialMargin),null)));
-                float b=(float)(h*(1-EvaluationScale.whiteFraction(side*(trialCeiling+trialMargin),null)));
+                int sign=botWhite()?1:-1;
+                float lo=(float)(h*GaugeViewport.position(sign*(trialCeiling-trialMargin),boardFlipped));
+                float hi=(float)(h*GaugeViewport.position(sign*(trialCeiling+trialMargin),boardFlipped));
                 paint.setColor(0x99e6b34c);
-                canvas.drawRect(1,Math.min(a,b),bar,Math.max(a,b),paint);
+                canvas.drawRect(1,Math.min(lo,hi),bar,Math.max(lo,hi),paint);
             }
-            float y=trialCeiling==null?(botWhite()?h-dp(12):dp(12)):
-                (float)(h*(1-EvaluationScale.whiteFraction(side*trialCeiling,null)));
-            drawColoredHandle(canvas,bar/2,y,0xffe6b34c,trialCeiling==null?"∞":"•",h);
+            paint.setTextSize(dp(11));
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+            // An outlined label remains readable even when its color has almost no evaluated area.
+            drawGaugeSide(canvas,dp(8),dp(13),boardFlipped?"B":"N");
+            drawGaugeSide(canvas,dp(8),h-dp(4),boardFlipped?"N":"B");
+            int sign=botWhite()?1:-1;
+            double pos=trialCeiling==null?GaugeViewport.unlimitedPosition(boardFlipped,botWhite()):
+                GaugeViewport.position(sign*trialCeiling,boardFlipped);
+            drawColoredHandle(canvas,bar*.64f,(float)(h*pos),0xffe6b34c,trialCeiling==null?"∞":"•",h);
+        }
+        private void drawGaugeSide(Canvas canvas,float x,float y,String text){
+            boolean white=text.equals("B");
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+            paint.setColor(white?Color.BLACK:Color.WHITE);
+            canvas.drawText(text,x,y,paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(white?Color.WHITE:Color.BLACK);
+            canvas.drawText(text,x,y,paint);
         }
         @Override protected void onDraw(Canvas canvas){
             int side=getWidth()-gaugeWidth;
@@ -2318,9 +2318,7 @@ public final class MainActivity extends Activity {
                 }
                 if(draggingCap&&(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP)){
                     float pos=Math.max(0,Math.min(1,e.getY()/Math.max(1f,getHeight())));
-                    boolean unlimited=botWhite()?pos>.953f:pos<.047f;
-                    Integer draft=unlimited?null:
-                        25*Math.max(0,Math.min(32,Math.round((botWhite()?1:-1)*gaugeCpAt(pos)/25f)));
+                    Integer draft=GaugeViewport.ceilingAt(pos,boardFlipped,botWhite());
                     if(action==MotionEvent.ACTION_UP){
                         draggingCap=false;ceilingDragging=false;
                         if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
