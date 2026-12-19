@@ -59,6 +59,11 @@ public final class MainActivity extends Activity {
     private boolean gaugeTensorMode=true;
     private int gaugeRedCp=250,gaugeGreenCp=-250;
     private TextView gaugeLegend;
+    private Integer trialCeiling;
+    private int trialDepth=10;
+    private boolean ceilingDragging;
+    private JSONObject sacrificeRecords=new JSONObject();
+    private Button depthButton;
     private SeekBar legacyPrecisionSlider;
     private TextView legacyPrecisionLabel;
     private boolean speechPending=false;
@@ -122,6 +127,11 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         prefs=getSharedPreferences("gambitdrame-v1",MODE_PRIVATE);
         engineLog=new EngineDiagnostics(this);
+        int savedCeiling=prefs.getInt("gdTrialCeiling",-1);
+        trialCeiling=savedCeiling<0?null:Math.min(800,savedCeiling);
+        trialDepth=Math.max(6,Math.min(16,prefs.getInt("gdTrialDepth",10)));
+        try{sacrificeRecords=new JSONObject(prefs.getString("gdTrialJournal","{}"));}
+        catch(org.json.JSONException ignored){sacrificeRecords=new JSONObject();}
         if(!prefs.getBoolean("gd-v041-preset",false)){
             prefs.edit().putBoolean("gd-v041-preset",true)
                 .putInt("opponentMode",1).putInt("precisionTarget",80)
@@ -162,7 +172,7 @@ public final class MainActivity extends Activity {
         scroller.setFillViewport(true);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xfff7f7ef);
+        root.setBackgroundColor(0xfff4f0e5);
         root.setPadding(12,10,12,22);
         scroller.addView(root);
         scroller.setOnApplyWindowInsetsListener((v,insets)->{
@@ -172,9 +182,8 @@ public final class MainActivity extends Activity {
             }
             return insets;
         });
-        heading(root,"♟ GambitDrame",25);
-        label(root,"Version 0.4.8 — jauge à trois curseurs colorés et tenseurs stratégiques",16);
-        label(root,"Niveaux 400–900 EXPÉRIMENTAUX, pas encore calibrés par parties complètes.",14);
+        heading(root,"GambitDrame",27);
+        label(root,"ÉCHIQUIER CLAIR   /   VERSION D’ESSAI",13);
         chessView=new ChessView();
         analysisPanel=new TextView(this);
         analysisPanel.setText("Stockfish 18 : lancement de l'analyse…");
@@ -196,7 +205,15 @@ public final class MainActivity extends Activity {
         }else{
             root.addView(chessView,new LinearLayout.LayoutParams(-1,-2));
         }
-        button(root,"⛶ ÉCHIQUIER PLEIN ÉCRAN — jouer ou tracer",this::openFullscreenBoard);
+        LinearLayout essentials=new LinearLayout(this);
+        root.addView(essentials);
+        button(essentials,"Plein écran",this::openFullscreenBoard);
+        depthButton=new Button(this);
+        depthButton.setText(depthLabel());
+        depthButton.setContentDescription(depthLabel()+" ; régler la profondeur de calcul");
+        depthButton.setOnClickListener(v->chooseDepth());
+        essentials.addView(depthButton,new LinearLayout.LayoutParams(0,-2,1));
+        button(root,"Journal des sacrifices",this::showSacrificeJournal);
         tacticalCheck=new CheckBox(this);
         tacticalCheck.setText("Garde-fou tactique (profondeur 11 → 12, toutes pièces)");
         tacticalCheck.setTextSize(16);
@@ -204,10 +221,12 @@ public final class MainActivity extends Activity {
         tacticalCheck.setChecked(tacticalGuard);
         root.addView(tacticalCheck);
         tacticalCheck.setVisibility(View.GONE);
-        guardInfo=label(root,"Jauge Stockfish : position réelle et prévision tactique ; les trois curseurs colorés règlent la façon de choisir.",14);
-        gaugeLegend=label(root,gaugeLegendText(),16);
-        gaugeLegend.setTypeface(null,Typeface.BOLD);
-        gaugeLegend.setText(coloredGaugeLegend());
+        guardInfo=label(root,"La jauge affiche le score ; le repère limite seulement l’avantage du bot.",14);
+        Button ceilingButton=new Button(this);
+        gaugeLegend=ceilingButton;
+        ceilingButton.setText(gaugeLegendText());
+        ceilingButton.setOnClickListener(v->chooseCeiling());
+        root.addView(ceilingButton);
         tacticalCheck.setOnCheckedChangeListener((button,on)->{
             tacticalGuard=on;
             prefs.edit().putBoolean("tacticalGuard",on).apply();
@@ -221,7 +240,7 @@ public final class MainActivity extends Activity {
         engineDebugStatus=label(root,"Stockfish : mode="+(opponentMode==1?"moteur":"Lichess")+
             ", cible="+precisionTarget+" %, variabilité="+precisionSigma,15);
         engineDebugStatus.setTypeface(null,Typeface.BOLD);
-        button(root,"🐞 GET ERR — JOURNAL STOCKFISH / COPIER",this::showEngineDebug);
+        engineDebugStatus.setVisibility(View.GONE);
         // All five replay controls sit next to the board, including TalkBack labels.
         LinearLayout playbackControls=new LinearLayout(this);
         playbackControls.setOrientation(LinearLayout.HORIZONTAL);
@@ -261,20 +280,6 @@ public final class MainActivity extends Activity {
             chessView.invalidate();
         });
         button(root,"Reprendre la partie (sortir de la relecture)",this::resumeGame);
-        heading(root,"Styles des pièces lisibles",17);
-        Spinner pieceStyles=new Spinner(this);
-        pieceStyles.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
-            new String[]{"Ivoire et ébène · stylisé","Minimal · formes épurées","Très fort contraste · gros contours","Bois 3D · demi-pièces à plat","Bois 3D · perspective"}));
-        pieceStyles.setSelection(pieceTheme);
-        pieceStyles.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent,View view,int index,long id){
-                pieceTheme=index;
-                prefs.edit().putInt("pieceTheme",index).apply();
-                chessView.invalidate();
-            }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
-        });
-        root.addView(pieceStyles);
         heading(root,"Accessibilité · écoute et sons",19);
         label(root,"Voix IA Piper locale intégrée : Jessica ou Pierre, sans Internet. La voix française Android reste un secours si Piper ne démarre pas.",13);
         speechStatus=label(root,"Voix : initialisation…",14);
@@ -377,7 +382,11 @@ public final class MainActivity extends Activity {
         });
         root.addView(botSwitch);
         botInfo=label(root,"Profil en préparation",14);
-        heading(root,"Choix du moteur adversaire",17);
+        LinearLayout legacy=new LinearLayout(this);
+        legacy.setOrientation(LinearLayout.VERTICAL);
+        legacy.setVisibility(View.GONE);
+        root.addView(legacy);
+        heading(legacy,"Choix du moteur adversaire",17);
         Spinner opponents=new Spinner(this);
         opponents.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
             new String[]{"Coups humains Lichess expérimentaux","Stockfish · qualité relative des coups"}));
@@ -397,16 +406,16 @@ public final class MainActivity extends Activity {
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
         });
-        root.addView(opponents);
+        legacy.addView(opponents);
         // The visual gauge is the primary control. Legacy knobs remain available
         // under one collapsible advanced section, preserving saved preferences.
         LinearLayout advancedControls=new LinearLayout(this);
         advancedControls.setOrientation(LinearLayout.VERTICAL);
         advancedControls.setVisibility(View.GONE);
-        button(root,"⚙ Réglages avancés et anciens algorithmes",
+        button(legacy,"⚙ Réglages avancés et anciens algorithmes",
             ()->advancedControls.setVisibility(advancedControls.getVisibility()==View.VISIBLE?
                 View.GONE:View.VISIBLE));
-        root.addView(advancedControls);
+        legacy.addView(advancedControls);
         CheckBox tensorModeBox=new CheckBox(this);
         tensorModeBox.setText("Trois curseurs sur la jauge (mode actuel) — décocher : ancien algorithme");
         tensorModeBox.setChecked(gaugeTensorMode);
@@ -551,7 +560,7 @@ public final class MainActivity extends Activity {
             @Override public void onStartTrackingTouch(SeekBar b){}
             @Override public void onStopTrackingTouch(SeekBar b){}
         });
-        heading(root,"Niveau cible (EXPÉRIMENTAL, pas Elo vérifié)",17);
+        heading(legacy,"Niveau cible (EXPÉRIMENTAL, pas Elo vérifié)",17);
         levels=new Spinner(this);
         levels.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
             new String[]{"400","500","600","700","800","900"}));
@@ -564,16 +573,16 @@ public final class MainActivity extends Activity {
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
         });
-        root.addView(levels);
+        legacy.addView(levels);
         onlineSwitch=new Switch(this);
         onlineSwitch.setText("Coups humains réels Lichess quand Internet est disponible");
         onlineSwitch.setTextSize(14);
         onlineSwitch.setTextColor(Color.BLACK);
         onlineSwitch.setChecked(prefs.getBoolean("lichessOnline",true));
         onlineSwitch.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean("lichessOnline",on).apply());
-        root.addView(onlineSwitch);
-        label(root,"Lichess : tranche publique inférieure à 1000, blitz/rapid ; joueurs et stabilités non filtrés. Hors ligne : politique locale heuristique.",13);
-        TextView risk=label(root,"Style : positionnel ↔ agressif",15);
+        legacy.addView(onlineSwitch);
+        label(legacy,"Lichess : tranche publique inférieure à 1000, blitz/rapid ; joueurs et stabilités non filtrés. Hors ligne : politique locale heuristique.",13);
+        TextView risk=label(legacy,"Style : positionnel ↔ agressif",15);
         SeekBar styleSlider=new SeekBar(this);
         styleSlider.setMax(100);
         styleSlider.setProgress((int)(aggression*100));
@@ -587,7 +596,7 @@ public final class MainActivity extends Activity {
             public void onStartTrackingTouch(SeekBar sb){}
             public void onStopTrackingTouch(SeekBar sb){}
         });
-        root.addView(styleSlider);
+        legacy.addView(styleSlider);
         LinearLayout commands=new LinearLayout(this);
         root.addView(commands);
         button(commands,"Nouvelle partie",()->new AlertDialog.Builder(this)
@@ -608,6 +617,7 @@ public final class MainActivity extends Activity {
             tryMove(uci);
         });
         history=label(root,"",15);
+        button(root,"Diagnostic moteur",this::showEngineDebug);
         heading(root,"📊 Étudier mes parties",18);
         studyStatus=label(root,"Analyse Stockfish locale, hors ligne. Précision indicative différente de Lichess.",16);
         button(root,"📊 ANALYSER LA PARTIE (profondeur 9)",this::runStudy);
@@ -742,28 +752,92 @@ public final class MainActivity extends Activity {
         if(chessView!=null)chessView.setGuardEstimate(chosen,best);
         if(fullscreenChessView!=null)fullscreenChessView.setGuardEstimate(chosen,best);
     }
+    private String depthLabel(){return "Profondeur "+trialDepth;}
     private String gaugeLegendText(){
-        return "● GRIS — niveau : "+precisionTarget+" % (rang des coups)"+
-            "\n● ROUGE — limite d'écrasement : +"+
-            String.format(java.util.Locale.FRANCE,"%.2f",gaugeRedCp/100.0)+" pion"+
-            "\n● VERT — limite de soumission : "+
-            String.format(java.util.Locale.FRANCE,"%.2f",gaugeGreenCp/100.0)+" pion"+
-            "\nGlisser N, R ou V directement sur la jauge. Rouge et vert"+
-            " agissent progressivement sur le choix des coups.";
+        return trialCeiling==null?"Plafond du bot : sans limite":
+            "Plafond du bot : "+String.format(java.util.Locale.FRANCE,"+%.2f",trialCeiling/100.0);
     }
     private android.text.SpannableString coloredGaugeLegend(){
-        String raw=gaugeLegendText();
-        android.text.SpannableString styled=new android.text.SpannableString(raw);
-        String[] words={"GRIS","ROUGE","VERT"};
-        int[] shades={0xff626871,0xffd13125,0xff148b44};
-        for(int i=0;i<words.length;i++){
-            int start=raw.indexOf(words[i]);
-            if(start>=0)
-                styled.setSpan(new android.text.style.ForegroundColorSpan(shades[i]),
-                    Math.max(0,start-2),start+words[i].length(),
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return new android.text.SpannableString(gaugeLegendText());
+    }
+    private void reviseTrialSearch(){
+        revision++;failedBotRevision=-1;handler.removeCallbacks(botRunnable);
+        if(stockfishBridge!=null)stockfishBridge.cancelGuard();
+        if(gaugeLegend!=null)gaugeLegend.setText(gaugeLegendText());
+        invalidateAllBoards();
+        scheduleBot();
+    }
+    private void chooseDepth(){
+        String[] options=new String[11];
+        for(int i=0;i<options.length;i++)options[i]=""+(i+6);
+        new AlertDialog.Builder(this).setTitle("Profondeur Stockfish")
+            .setSingleChoiceItems(options,trialDepth-6,(dialog,which)->{
+                trialDepth=which+6;
+                prefs.edit().putInt("gdTrialDepth",trialDepth).apply();
+                depthButton.setText(depthLabel());
+                depthButton.setContentDescription(depthLabel()+" ; régler la profondeur de calcul");
+                dialog.dismiss();reviseTrialSearch();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void setCeiling(Integer value){
+        trialCeiling=value;
+        prefs.edit().putInt("gdTrialCeiling",value==null?-1:value).apply();
+        reviseTrialSearch();
+    }
+    private void chooseCeiling(){
+        final String[] choices=new String[34];
+        for(int i=0;i<33;i++)choices[i]=String.format(java.util.Locale.FRANCE,"+%.2f",i/4.0);
+        choices[33]="Sans limite";
+        new AlertDialog.Builder(this).setTitle("Avantage maximal du bot")
+            .setSingleChoiceItems(choices,trialCeiling==null?33:trialCeiling/25,(dialog,which)->{
+                setCeiling(which==33?null:which*25);
+                dialog.dismiss();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void writeSacrifice(int ply,CapPolicy.Decision decision){
+        if(decision==null||!decision.sacrifice)return;
+        try{
+            JSONObject row=new JSONObject();
+            row.put("move",decision.move.uci).put("reply",decision.expectedReply)
+                .put("line",decision.pv).put("evidence",decision.evidence);
+            sacrificeRecords.put(Integer.toString(ply),row);
+        }catch(org.json.JSONException ex){engineLog.error("SACRIFICE_JOURNAL",ex);}
+    }
+    private String sacrificeText(){
+        StringBuilder text=new StringBuilder();
+        for(int i=0;i<moves.size();i++){
+            JSONObject row=sacrificeRecords.optJSONObject(Integer.toString(i));
+            if(row==null||!moves.get(i).equals(row.optString("move")))continue;
+            if(text.length()>0)text.append("\n\n");
+            text.append("Coup ").append(i/2+1).append(" : ").append(row.optString("move"))
+                .append("\nAvant de jouer : ").append(row.optString("evidence"))
+                .append(".\nVariante : ").append(row.optString("line"));
+            if(i+1<moves.size()){
+                String reply=moves.get(i+1),expected=row.optString("reply");
+                text.append("\nTa réponse : ").append(reply);
+                if(reply.equals(expected))text.append(" (prévue dans cette variante).");
+                else{
+                    String[] pv=row.optString("line").split(" ");
+                    boolean disrupted=pv.length>=3&&ChessGame.legal(positions.get(i+2)).stream()
+                        .noneMatch(move->move.uci().equals(pv[2]));
+                    text.append(disrupted?" : ta réponse a empêché le coup suivant prévu.":
+                        " : différente de la réponse prévue ; la réfutation n’est pas établie.");
+                }
+            }
         }
-        return styled;
+        return text.toString();
+    }
+    private void showSacrificeJournal(){
+        if(!finished()){
+            new AlertDialog.Builder(this).setTitle("Journal des sacrifices")
+                .setMessage("Disponible après la partie pour ne pas révéler le plan du bot.")
+                .setPositiveButton("Fermer",null).show();
+            return;
+        }
+        String report=sacrificeText();
+        new AlertDialog.Builder(this).setTitle("Journal des sacrifices")
+            .setMessage(report.isEmpty()?"Aucun sacrifice repéré dans les variantes enregistrées.":report)
+            .setPositiveButton("Fermer",null).show();
     }
     private void invalidateAllBoards(){
         if(chessView!=null)chessView.invalidate();
@@ -1126,7 +1200,8 @@ public final class MainActivity extends Activity {
             prefs.edit().remove("history").remove("baseFen").apply();
         }
     }
-    private void persist(){prefs.edit().putString("history",android.text.TextUtils.join(" ",moves)).apply();}
+    private void persist(){prefs.edit().putString("history",android.text.TextUtils.join(" ",moves))
+        .putString("gdTrialJournal",sacrificeRecords.toString()).apply();}
     private TextView label(LinearLayout p,String text,int size){
         TextView t=new TextView(this);
         t.setText(text);t.setTextSize(size);t.setTextColor(Color.BLACK);
@@ -1280,12 +1355,12 @@ public final class MainActivity extends Activity {
     }
     private void scheduleBot(){
         handler.removeCallbacks(botRunnable);
-        if(studyBusy)return;
+        if(studyBusy||ceilingDragging)return;
         if(!trialMode&&!review.reviewing()&&botEnabled&&revision!=failedBotRevision&&!current().white&&!finished())
             handler.postDelayed(botRunnable,300);
     }
     private void botMove(){
-        if(studyBusy||botRunning||trialMode||review.reviewing()||!botEnabled||current().white||finished())return;
+        if(studyBusy||ceilingDragging||botRunning||trialMode||review.reviewing()||!botEnabled||current().white||finished())return;
         final ChessGame.Position initial=current();
         final long expectedRevision=revision;
         final int ply=moves.size();
@@ -1302,6 +1377,8 @@ public final class MainActivity extends Activity {
         final int maximumDepth=adaptiveMaxDepth;
         final int recoveryGoal=recoveryGoalCp;
         final int redCp=gaugeRedCp,greenCp=gaugeGreenCp;
+        final Integer cap=trialCeiling;
+        final int depth=trialDepth;
         if(stockfishBridge!=null)stockfishBridge.setOpeningContext(
             OpeningTheory.measure(moves).name);
         engineLog.record("TURN","START ply="+ply+" rev="+expectedRevision+
@@ -1312,22 +1389,13 @@ public final class MainActivity extends Activity {
             " goalCp="+recoveryGoal+" tensor="+useTensor+" redCp="+redCp+
             " greenCp="+greenCp+" fen="+initial.fen());
         botRunning=true;
-        botInfo.setText(engineMode==1?(useTensor?"Jauge colorée : gris "+target+" %, rouge +"+redCp+"cp, vert "+greenCp+"cp…":useAdaptive?"Adversaire adaptatif : niveau "+target+" %, objectif jauge "+
-            String.format(java.util.Locale.FRANCE,"%.2f",recoveryGoal/100.0)+" pion…":useDeep?"Stockfish MultiPV approfondi…":useGuard?"Jauge 11 → garde-fou MultiPV 12…":"Stockfish rapide ancien (profondeur 1)…"):
-            "Profil Lichess expérimental : sélection d'un coup…");
-        if(engineMode==1&&stockfishBridge!=null&&!useGuard&&!useAdaptive&&!useTensor)stockfishBridge.stop();
+        botInfo.setText("Stockfish calcule à la profondeur "+depth+"…");
         botWorker.execute(()->{
             String chosenUci=null,detail=null,error=null;
             StockfishOpponent.Result engineResult=null;
             try{
                 if(engineMode==1){
-                    StockfishOpponent.Result result=useTensor?
-                        stockfishBridge.selectGuarded(initial,target,spread,true,sensitivity,
-                            recovery,stability,maximumDepth,recoveryGoal,true,redCp,greenCp):
-                        useAdaptive?
-                        stockfishBridge.selectGuarded(initial,target,spread,true,sensitivity,recovery,stability,maximumDepth,recoveryGoal):
-                        useGuard?stockfishBridge.selectGuarded(initial,target,spread):
-                        stockfishOpponent.select(initial,target,spread,useDeep,useDepth);
+                    StockfishOpponent.Result result=stockfishBridge.chooseWithCap(initial,cap,depth);
                     engineResult=result;
                     if(result!=null){
                         chosenUci=result.uci;detail=result.details;
@@ -1375,15 +1443,11 @@ public final class MainActivity extends Activity {
                             guardPreviewFen=after.fen();
                             guardPreviewWhiteCp=resolvedResult.projectedWhiteCp;
                             guardPreviewBestWhiteCp=resolvedResult.bestWhiteCp;
-                            guardInfo.setText((useAdaptive?"Mode adaptatif : niveau "+target+
-                                " %, barre de récupération "+
-                                String.format(java.util.Locale.FRANCE,"%.2f",recoveryGoal/100.0)+
-                                " pion, ":"Garde-fou : ")+"perte "+
-                                resolvedResult.lossCp+"/"+resolvedResult.limitCp+
-                                " centipions. "+(resolvedResult.intervened?
-                                    "Coup risqué remplacé.":"Coup accepté.")+
-                                " Bande secondaire sur la jauge.");
+                            guardInfo.setText(resolvedResult.capDecision!=null&&
+                                resolvedResult.capDecision.over?"Plafond dépassé : aucun coup admissible sous le repère.":
+                                "Jauge d’évaluation · profondeur "+depth);
                         }
+                        if(resolvedResult!=null)writeSacrifice(ply,resolvedResult.capDecision);
                         updateEngineDebugStatus(engineMode==1?
                             "Coup "+moveUci+" : "+(explanation==null?"":explanation):
                             "Coup expérimental Lichess "+moveUci);
@@ -1420,6 +1484,7 @@ public final class MainActivity extends Activity {
         revision++;
         handler.removeCallbacks(botRunnable);
         prefs.edit().remove("baseFen").apply();
+        sacrificeRecords=new JSONObject();
         moves.clear();positions.clear();positions.add(ChessGame.fromFen(ChessGame.START));
         review.setHistorySize(moves.size());
         selected=-1;persist();refresh();analyzeDisplayed();
@@ -1434,6 +1499,7 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(botRunnable);
         int count=botEnabled&&current().white?2:1;
         while(count-->0&&!moves.isEmpty()){
+            sacrificeRecords.remove(Integer.toString(moves.size()-1));
             moves.remove(moves.size()-1);positions.remove(positions.size()-1);
         }
         review.setHistorySize(moves.size());
@@ -1456,9 +1522,10 @@ public final class MainActivity extends Activity {
                     leaveReview();
                     revision++;
                     handler.removeCallbacks(botRunnable);
+                    sacrificeRecords=new JSONObject();
                     positions.clear();positions.add(p);moves.clear();selected=-1;
                     review.setHistorySize(0);
-                    prefs.edit().putString("baseFen",p.fen()).remove("history").apply();
+                    prefs.edit().putString("baseFen",p.fen()).remove("history").remove("gdTrialJournal").apply();
                     refresh();analyzeDisplayed();
                     if(audio!=null)audio.say("Position chargée. "+(p.white?"Aux blancs":"Aux noirs")+" de jouer.");
                     scheduleBot();
@@ -1813,8 +1880,8 @@ public final class MainActivity extends Activity {
                 EvaluationScale.whiteFraction(bestWhiteCp,null);
             invalidate();
         }
-        private final int gaugeWidth=dp(75);
-        private int draggedGaugeLane=-1;
+        private final int gaugeWidth=dp(38);
+        private boolean draggingCap;
         ChessView(){
             super(MainActivity.this);
             setContentDescription("Échiquier tactile avec jauge Stockfish. Alternative accessible : saisir e2e4.");
@@ -1893,31 +1960,8 @@ public final class MainActivity extends Activity {
             float cut=(float)(h*(1.0-whiteFraction));
             paint.setColor(0xffd0a332);
             canvas.drawRect(1,Math.max(0,cut-dp(1)),bar,Math.min(h,cut+dp(1)),paint);
-            if(gaugeTensorMode&&opponentMode==1){
-                float x1=dp(12),x2=dp(36),x3=dp(60);
-                float greyY=(float)(h*(1-precisionTarget/100.0));
-                float redY=(float)(h*(1-EvaluationScale.whiteFraction(-gaugeRedCp,null)));
-                float greenY=(float)(h*(1-EvaluationScale.whiteFraction(-gaugeGreenCp,null)));
-                // Three separate thumb lanes; the board itself remains untouched.
-                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));
-                paint.setColor(0x77a0a0a0);
-                canvas.drawLine(x1,dp(2),x1,h-dp(2),paint);
-                canvas.drawLine(x2,dp(2),x2,h-dp(2),paint);
-                canvas.drawLine(x3,dp(2),x3,h-dp(2),paint);
-                paint.setStyle(Paint.Style.FILL);
-                drawColoredHandle(canvas,x1,greyY,0xffaeb0b5,"N",h);
-                drawColoredHandle(canvas,x2,redY,0xfff25b50,"R",h);
-                drawColoredHandle(canvas,x3,greenY,0xff55cf7d,"V",h);
-            }
-            if(!gaugeTensorMode&&adaptiveOpponent&&opponentMode==1){
-                // Turquoise goal is a positional threshold for BLACK; it is
-                // deliberately independent of the nominal playing-level slider.
-                float goalY=(float)(h*(1-EvaluationScale.whiteFraction(-recoveryGoalCp,null)));
-                paint.setColor(0xff153640);
-                canvas.drawRect(1,Math.max(0,goalY-dp(3)),bar,Math.min(h,goalY+dp(3)),paint);
-                paint.setColor(0xff35d6e2);
-                canvas.drawRect(1,Math.max(0,goalY-dp(2)),bar,Math.min(h,goalY+dp(2)),paint);
-            }
+            float y=trialCeiling==null?dp(12):(float)(h*(1-EvaluationScale.whiteFraction(-trialCeiling,null)));
+            drawColoredHandle(canvas,bar/2,y,0xffe6b34c,trialCeiling==null?"∞":"•",h);
         }
         @Override protected void onDraw(Canvas canvas){
             int side=getWidth()-gaugeWidth;
@@ -1931,10 +1975,7 @@ public final class MainActivity extends Activity {
                 int x=i%8,y=i/8;float left=x*cell,top=y*cell;
                 boolean light=(x+y)%2==0;
                 paint.setStyle(Paint.Style.FILL);
-                if(pieceTheme==2)paint.setColor(light?0xfff5f6ee:0xff586b75);
-                else if(pieceTheme==1)paint.setColor(light?0xffeae5d9:0xff789087);
-                else if(pieceTheme>=3)paint.setColor(light?0xffe3e6d2:0xff78927b);
-                else paint.setColor(light?0xffdde4cf:0xff7d9582);
+                paint.setColor(light?0xffeee2c9:0xff536f6a);
                 canvas.drawRect(left,top,left+cell,top+cell,paint);
                 if(i==last[0]||i==last[1]){
                     // Bold contrasting square corners remain visible on light and dark
@@ -1952,41 +1993,7 @@ public final class MainActivity extends Activity {
                     canvas.drawRect(left+2,top+2,left+cell-2,top+cell-2,paint);
                 }
                 char piece=b[i];
-                if(piece!='.'){
-                    if(pieceTheme>=3){
-                        WoodPieces.draw(canvas,piece,left+cell/2f,top+cell/2f,cell,pieceTheme==4);
-                    }else{
-                    boolean white=Character.isUpperCase(piece);
-                    String glyph=glyph(piece);
-                    float cx=left+cell/2f, cy=top+cell/2f;
-                    // A coherent contrasting base makes Unicode chess glyphs legible
-                    // even on a textured or similarly-colored square.
-                    if(pieceTheme!=1){
-                        paint.setStyle(Paint.Style.FILL);
-                        paint.setColor(white?
-                            (pieceTheme==2?0xffffffff:0xfffff4d8):
-                            (pieceTheme==2?0xff090c10:0xff342118));
-                        canvas.drawCircle(cx,cy,cell*.42f,paint);
-                        paint.setStyle(Paint.Style.STROKE);
-                        paint.setStrokeWidth(cell*(pieceTheme==2?.075f:.042f));
-                        paint.setColor(white?0xff282019:0xffffe4ab);
-                        canvas.drawCircle(cx,cy,cell*.42f,paint);
-                    }
-                    paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-                    paint.setTextAlign(Paint.Align.CENTER);
-                    paint.setTextSize(cell*(pieceTheme==1?.81f:.67f));
-                    float base=cy-(paint.ascent()+paint.descent())*.5f;
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(Math.max(dp(2),cell*(pieceTheme==2?.09f:.065f)));
-                    paint.setStrokeJoin(Paint.Join.ROUND);
-                    paint.setColor(white?0xff211c17:0xffffe8bd);
-                    canvas.drawText(glyph,cx,base,paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(white?(pieceTheme==2?0xffffffff:0xfffff3d0):
-                        (pieceTheme==2?0xff080c12:0xff2c1b15));
-                    canvas.drawText(glyph,cx,base,paint);
-                    }
-                }
+                if(piece!='.')ClairPieces.draw(canvas,piece,left,top,cell,paint);
             }
             if(selected>=0){
                 paint.setStyle(Paint.Style.FILL);paint.setColor(0x9996d644);
@@ -2050,56 +2057,35 @@ public final class MainActivity extends Activity {
         }
         @Override public boolean onTouchEvent(MotionEvent e){
             int action=e.getActionMasked();
-            if(gaugeTensorMode&&opponentMode==1&&
-               (draggedGaugeLane>=0||e.getX()<gaugeWidth)){
+            if((draggingCap||e.getX()<gaugeWidth)){
                 if(action==MotionEvent.ACTION_DOWN){
-                    draggedGaugeLane=Math.min(2,Math.max(0,(int)(e.getX()*3/gaugeWidth)));
-                    // Invalidate an ongoing move selection as soon as the user
-                    // grabs a control, not only after lifting their finger.
-                    revision++;failedBotRevision=-1;
-                    handler.removeCallbacks(botRunnable);
-                    if(stockfishBridge!=null)stockfishBridge.cancelGuard();
+                    draggingCap=true;ceilingDragging=true;
+                    reviseTrialSearch();
                     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 }
-                if(draggedGaugeLane>=0&&(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP)){
+                if(draggingCap&&(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP)){
                     float pos=Math.max(0,Math.min(1,e.getY()/Math.max(1f,getHeight())));
-                    if(draggedGaugeLane==0)
-                        precisionTarget=Math.max(0,Math.min(100,Math.round((1-pos)*100)));
-                    else {
-                        // Gauge height tracks centipawns through EvaluationScale.
-                        // Snap to 25 cp and constrain red/green to their own side.
-                        int whiteCp=gaugeCpAt(pos);
-                        int blackCp=-whiteCp;
-                        if(draggedGaugeLane==1)
-                            gaugeRedCp=25*Math.max(2,Math.min(32,Math.round(blackCp/25f)));
-                        else gaugeGreenCp=-25*Math.max(2,Math.min(32,Math.round(-blackCp/25f)));
-                    }
-                    prefs.edit().putInt("precisionTarget",precisionTarget)
-                        .putInt("gd017RedCp",gaugeRedCp)
-                        .putInt("gd017GreenCp",gaugeGreenCp).apply();
-                    if(legacyPrecisionLabel!=null)
-                        legacyPrecisionLabel.setText("Niveau habituel Stockfish : "+precisionTarget+" %");
-                    if(legacyPrecisionSlider!=null)
-                        legacyPrecisionSlider.setProgress(precisionTarget);
-                    updateEngineDebugStatus("Réglage sur jauge");
-                    if(gaugeLegend!=null)gaugeLegend.setText(coloredGaugeLegend());
-                    invalidateAllBoards();
+                    Integer draft=pos<.047f?null:
+                        25*Math.max(0,Math.min(32,Math.round(-gaugeCpAt(pos)/25f)));
                     if(action==MotionEvent.ACTION_UP){
-                        engineLog.record("GAUGE_TOUCH","lane="+draggedGaugeLane+
-                            " nominal="+precisionTarget+" redCp="+gaugeRedCp+
-                            " greenCp="+gaugeGreenCp+" currentWhiteCp="+lastWhiteCp);
-                        draggedGaugeLane=-1;
+                        draggingCap=false;ceilingDragging=false;
                         if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
-                        if(stockfishBridge!=null)stockfishBridge.cancelGuard();
-                        revision++;failedBotRevision=-1;scheduleBot();
+                        setCeiling(draft);
                         performClick();
+                    }else{
+                        trialCeiling=draft;
+                        if(gaugeLegend!=null)gaugeLegend.setText(gaugeLegendText());
+                        invalidateAllBoards();
                     }
                     return true;
                 }
-                if(action==MotionEvent.ACTION_CANCEL){
-                    draggedGaugeLane=-1;
+                if(draggingCap&&action==MotionEvent.ACTION_CANCEL){
+                    draggingCap=false;ceilingDragging=false;
+                    int saved=prefs.getInt("gdTrialCeiling",-1);
+                    trialCeiling=saved<0?null:saved;
                     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
+                    reviseTrialSearch();
                     return true;
                 }
             }

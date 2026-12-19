@@ -158,3 +158,8 @@ Référence v0.4.5 ; conserver toutes les fonctionnalités, réglages et sauvega
 - Tests CI explicitement confirmés : `GAUGE_TENSOR_TESTS_OK 17` (50% = milieu du classement, rouge/vert progressive, maintien de plan/filtre), `ADAPTIVE_OPPONENT_TESTS_OK 1113`, `CHESS_TESTS_OK 18`, `STOCKFISH_PRECISION_TESTS_OK 18`, `BOARD_ARROWS_TESTS_OK 46`.
 - Pré-release `gd-test-88` https://github.com/greenpower2669/GambitDrame/releases/tag/gd-test-88 ; APK directe `GambitDrame-v0.4.8-debug-arm64.apk`, 176771129 octets, MIME application/vnd.android.package-archive (sans ZIP) https://github.com/greenpower2669/GambitDrame/releases/download/gd-test-88/GambitDrame-v0.4.8-debug-arm64.apk.
 - Statut : **livré pour tests sur Samsung SM-A576B Android16**. Compilation et tests Java ne prouvent PAS qualité visuelle, tactile, variation d'Elo ou absence de retard MultiPV en usage réel. Branch proposal préservée, pas de merge main.
+
+## GD-018 — Essai Échiquier clair (Fab, 19 décembre 2026)
+- Fab a approuvé un essai à côté du jeu existant, réajustable : plateau vu de dessus, pièces soignées et lisibles, jauge à gauche avec plafond choisi par glisser, profondeur séparée, pas de prétention Elo.
+- Sans limite, aucun frein caché. Écarter les sacrifices gratuits dus au plafond ; pour un sacrifice détecté, conserver le calcul vérifiable avant le coup et montrer après la partie comment la réponse réelle a changé la suite.
+- Statut : essai implémenté sur une branche distincte, validation physique Samsung ouverte. Le suffixe d’installation `essai` ne change pas l’identité de l’application historique.

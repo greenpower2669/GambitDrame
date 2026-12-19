@@ -214,3 +214,11 @@ Les commits purement Markdown n'ont pas besoin de recompiler Android ; workflow 
 - Tests CI explicitement confirmés : `GAUGE_TENSOR_TESTS_OK 17` (50% = milieu du classement, rouge/vert progressive, maintien de plan/filtre), `ADAPTIVE_OPPONENT_TESTS_OK 1113`, `CHESS_TESTS_OK 18`, `STOCKFISH_PRECISION_TESTS_OK 18`, `BOARD_ARROWS_TESTS_OK 46`.
 - Pré-release `gd-test-88` https://github.com/greenpower2669/GambitDrame/releases/tag/gd-test-88 ; APK directe `GambitDrame-v0.4.8-debug-arm64.apk`, 176771129 octets, MIME application/vnd.android.package-archive (sans ZIP) https://github.com/greenpower2669/GambitDrame/releases/download/gd-test-88/GambitDrame-v0.4.8-debug-arm64.apk.
 - Statut : **livré pour tests sur Samsung SM-A576B Android16**. Compilation et tests Java ne prouvent PAS qualité visuelle, tactile, variation d'Elo ou absence de retard MultiPV en usage réel. Branch proposal préservée, pas de merge main.
+
+## GD-018 — Essai Échiquier clair
+- [x] Politique déterministe du plafond, sans limite, protection contre les cadeaux et journal de variante.
+- [x] Vue de dessus, poignée unique, accès accessible au plafond et choix distinct de profondeur.
+- [x] Suite JVM : 13 programmes de test passent via `bash scripts/test-jvm.sh`.
+- [x] APK ARM64 construite par les outils Android SDK, signée en debug et vérifiée : `43f7587098a93c1158a263b16f38922442a31698fcaf4ab1ce88118580a4d1e7`. Les fichiers Stockfish et Piper de la prérelease 0.4.8 ont été repris avec leurs notices.
+- [ ] Vérifier la réactivité et la lecture sur Samsung, sur une courte partie à profondeur 10 puis 12 ; ouvrir le journal en fin de partie.
+- [ ] Évaluer les sacrifices positionnels sans récupération rapide ; aucune classification experte ou calibration Elo revendiquée.

@@ -179,3 +179,8 @@
 - Tests CI explicitement confirmés : `GAUGE_TENSOR_TESTS_OK 17` (50% = milieu du classement, rouge/vert progressive, maintien de plan/filtre), `ADAPTIVE_OPPONENT_TESTS_OK 1113`, `CHESS_TESTS_OK 18`, `STOCKFISH_PRECISION_TESTS_OK 18`, `BOARD_ARROWS_TESTS_OK 46`.
 - Pré-release `gd-test-88` https://github.com/greenpower2669/GambitDrame/releases/tag/gd-test-88 ; APK directe `GambitDrame-v0.4.8-debug-arm64.apk`, 176771129 octets, MIME application/vnd.android.package-archive (sans ZIP) https://github.com/greenpower2669/GambitDrame/releases/download/gd-test-88/GambitDrame-v0.4.8-debug-arm64.apk.
 - Statut : **livré pour tests sur Samsung SM-A576B Android16**. Compilation et tests Java ne prouvent PAS qualité visuelle, tactile, variation d'Elo ou absence de retard MultiPV en usage réel. Branch proposal préservée, pas de merge main.
+
+## GD-018 — Défaillance constatée et limites
+- L’ancien niveau à 100 % était encore modulé par le signal rouge. Cas vérifié dans `GaugeTensorPolicy` : à mi-seuil rouge, le rang ciblé passe à 50 avant tirage. Cause exacte des coups constatés sur le téléphone non reproduite.
+- Essai du nouveau plafond : test rouge faute de politique existante, puis suite JVM verte. Inclut meilleur coup sans limite, meilleur coup sous plafond, dépassement contrôlé, écart déraisonnable, variante manquante, récupération et échange immédiat.
+- Pas de test physique ni de mesure de latence sur Samsung. La longueur de variante, la profondeur et le temps de calcul limitent l’interprétation du journal.

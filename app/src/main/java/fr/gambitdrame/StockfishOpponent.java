@@ -24,10 +24,11 @@ public final class StockfishOpponent {
         public final Integer projectedWhiteCp,bestWhiteCp;
         public final int lossCp,limitCp;
         public final boolean intervened,guarded;
+        public final CapPolicy.Decision capDecision;
         public Result(String uci,double quality,double requested,int legal){
             this.uci=uci;selectedQuality=quality;requestedQuality=requested;
             projectedWhiteCp=null;bestWhiteCp=null;
-            lossCp=0;limitCp=0;intervened=false;guarded=false;
+            lossCp=0;limitCp=0;intervened=false;guarded=false;capDecision=null;
             details=String.format(java.util.Locale.FRANCE,
                 "Stockfish : coup %s, qualité relative %.1f%% (cible tirée %.1f%%), %d coups évalués",
                 uci,quality,requested,legal);
@@ -39,6 +40,12 @@ public final class StockfishOpponent {
         public Result(String uci,double quality,double requested,int legal,
                       int whiteCp,int bestWhite,int loss,int cap,boolean override,
                       String adaptedDetails){
+            this(uci,quality,requested,legal,whiteCp,bestWhite,loss,cap,override,adaptedDetails,null);
+        }
+        public Result(String uci,double quality,double requested,int legal,
+                      int whiteCp,int bestWhite,int loss,int cap,boolean override,
+                      String adaptedDetails,CapPolicy.Decision decision){
+            this.capDecision=decision;
             this.uci=uci;selectedQuality=quality;requestedQuality=requested;
             projectedWhiteCp=whiteCp;bestWhiteCp=bestWhite;
             lossCp=loss;limitCp=cap;intervened=override;guarded=true;

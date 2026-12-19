@@ -171,3 +171,8 @@
 - Tests CI explicitement confirmés : `GAUGE_TENSOR_TESTS_OK 17` (50% = milieu du classement, rouge/vert progressive, maintien de plan/filtre), `ADAPTIVE_OPPONENT_TESTS_OK 1113`, `CHESS_TESTS_OK 18`, `STOCKFISH_PRECISION_TESTS_OK 18`, `BOARD_ARROWS_TESTS_OK 46`.
 - Pré-release `gd-test-88` https://github.com/greenpower2669/GambitDrame/releases/tag/gd-test-88 ; APK directe `GambitDrame-v0.4.8-debug-arm64.apk`, 176771129 octets, MIME application/vnd.android.package-archive (sans ZIP) https://github.com/greenpower2669/GambitDrame/releases/download/gd-test-88/GambitDrame-v0.4.8-debug-arm64.apk.
 - Statut : **livré pour tests sur Samsung SM-A576B Android16**. Compilation et tests Java ne prouvent PAS qualité visuelle, tactile, variation d'Elo ou absence de retard MultiPV en usage réel. Branch proposal préservée, pas de merge main.
+
+## GD-018 — Carte de l’essai
+- `MainActivity.ChessView` : un repère de plafond tactile dans 38 dp, vue carrée en 2D et `ClairPieces` (six dessins Canvas originaux). Le bouton du plafond offre une alternative native à la glisse ; profondeur et journal ont leurs propres accès.
+- `StockfishBridge.chooseWithCap` → MultiPV à profondeur choisie → `CapPolicy` (candidats, validation géométrique de la variante, bilan matériel). `StockfishOpponent.Result.capDecision` transporte l’explication ; l’ancien contrôle FEN/révision précède l’écriture du journal et le jeu du coup.
+- Journal dans les préférences privées de l’app d’essai, indexé par demi-coup et évacué à l’annulation ou au remplacement de partie. L’identifiant d’installation suffixé sépare ces données de celles de la version historique.

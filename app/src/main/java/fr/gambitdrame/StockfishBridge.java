@@ -79,6 +79,9 @@ public final class StockfishBridge {
         final int redCp,greenCp;
         final Map<String,String> pvLines=new HashMap<>();
         int searchDepth=12;
+        boolean cappedTrial;
+        Integer ceiling;
+        int trialDepth=10;
         final List<String> legal=new ArrayList<>();
         final Map<String,Integer> cp=new HashMap<>();
         final CountDownLatch latch=new CountDownLatch(1);
@@ -126,6 +129,15 @@ public final class StockfishBridge {
                            int recoveryGoalCp,boolean tensorMode,int redCp,int greenCp)throws Exception{
         GuardRequest r=new GuardRequest(root,target,sigma,adaptive,sensitivity,recovery,stability,
             maxDepth,recoveryGoalCp,tensorMode,redCp,greenCp);
+        return runGuard(r);
+    }
+    public StockfishOpponent.Result chooseWithCap(ChessGame.Position root,Integer ceiling,int depth)throws Exception{
+        GuardRequest r=new GuardRequest(root,100,0,false,0,0,0,12,0,false,250,-250);
+        r.cappedTrial=true;r.ceiling=ceiling;r.trialDepth=Math.max(6,Math.min(16,depth));
+        return runGuard(r);
+    }
+    private StockfishOpponent.Result runGuard(GuardRequest r)throws Exception{
+        ChessGame.Position root=r.root;
         if(r.legal.isEmpty())return null;
         if(r.legal.size()==1)return new StockfishOpponent.Result(r.legal.get(0),100,100,1);
         synchronized(lock){
@@ -133,12 +145,8 @@ public final class StockfishBridge {
             if(request!=null)throw new IllegalStateException("Garde-fou précédent actif");
             if(!root.fen().equals(desiredFen))throw new IllegalStateException("FEN jauge différente de la partie");
             request=r;
-            trace("GUARD_START","Réutilisation moteur et hash jauge11→MultiPV12, coups="+r.legal.size()+
-                " target="+target+" sigma="+sigma+" recoveryGoalCp="+r.recoveryGoalCp+
-                " tensorMode="+tensorMode+" red="+redCp+" green="+greenCp+
-                " adaptive="+adaptive+
-                " sensitivity="+sensitivity+" recovery="+recovery+" stability="+stability+
-                " fen="+root.fen());
+            trace("GUARD_START","MultiPV, coups="+r.legal.size()+
+                " plafond="+r.ceiling+" fen="+root.fen());
             if(ready&&!awaitingReady&&phase==0&&root.fen().equals(activeFen))startGuard();
         }
         boolean ok;
@@ -160,7 +168,7 @@ public final class StockfishBridge {
             r.adaptive&&AdaptiveOpponent.updateRecovery(
                 strategy,gaugeRootCp,r.recoveryGoalCp,r.sensitivity);
         int gap=(r.tensorMode?r.greenCp:r.recoveryGoalCp)-gaugeRootCp;
-        r.searchDepth=seeking&&gap>=300?Math.min(r.maxDepth,14):
+        r.searchDepth=r.cappedTrial?r.trialDepth:seeking&&gap>=300?Math.min(r.maxDepth,14):
             seeking?Math.min(r.maxDepth,13):12;
         send("setoption name MultiPV value "+r.legal.size());
         send("position fen "+activeFen);
@@ -206,6 +214,18 @@ public final class StockfishBridge {
                         scores.add(cp);
                     }
                     List<StockfishPrecision.Candidate> ranking=StockfishPrecision.normalize(r.legal,scores);
+                    if(r.cappedTrial){
+                        CapPolicy.Decision cap=CapPolicy.choose(r.root,ranking,r.ceiling,r.pvLines);
+                        int sign=r.root.white?1:-1;
+                        String detail="Profondeur "+r.searchDepth+" · "+cap.move.uci+
+                            (cap.over?" · plafond dépassé pour préserver le jeu":"");
+                        trace("CAP_DECISION",detail+" best="+cap.bestCp+" chosen="+cap.move.scoreCp+
+                            " plafond="+r.ceiling+" variante="+cap.pv+" preuve="+cap.evidence);
+                        r.result=new StockfishOpponent.Result(cap.move.uci,cap.move.relativeQuality,
+                            100,r.legal.size(),cap.move.scoreCp*sign,cap.bestCp*sign,
+                            cap.bestCp-cap.move.scoreCp,80,cap.over,detail,cap);
+                        return;
+                    }
                     TacticalGuard.Decision choice=null;
                     AdaptiveOpponent.Choice strategic=null;
                     GaugeTensorPolicy.Decision tensor=null;
