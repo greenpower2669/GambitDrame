@@ -188,3 +188,9 @@ utilisé seulement pour une position identique au même index, puis contrôlé p
 le chemin existant de révision et de légalité. `StockfishBridge` transporte
 plafond et marge vers `CapPolicy`. `showPlaySettings` donne accès à l’atelier
 depuis le plein écran ; le bouton Son est indépendant.
+
+## GD-021 — Transformation commune du plateau
+`BoardOrientation.map` est une involution partagée par le rendu, les flèches
+et les touches. `file` et `rank` lisent les coordonnées écran. L’activité
+sauvegarde le choix, l’applique au début d’une reprise et restaure la vue
+précédente à la sortie de l’Atelier.

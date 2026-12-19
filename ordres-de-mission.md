@@ -172,3 +172,8 @@ Référence v0.4.5 ; conserver toutes les fonctionnalités, réglages et sauvega
 - Importer un PGN, revoir les coups et rejouer depuis une position contre les coups d’origine aussi longtemps que celle-ci correspond.
 - Régler une petite marge de part et d’autre du repère sans confondre avantage et Elo. Pouvoir couper aisément le son dans la vue principale et le plein écran.
 - Essai Atelier sur la base de Repères, sans fusion dans la branche principale.
+
+## GD-021 — Jouer les Noirs en bas (Fab, 19 décembre 2026)
+Dans l’Atelier, Fab a constaté que rejouer avec les Noirs gardait les Blancs
+en bas. Retourner automatiquement le plateau lorsque les Noirs sont choisis,
+et permettre de le tourner à la main. Aucun changement dans les coups ou le moteur.

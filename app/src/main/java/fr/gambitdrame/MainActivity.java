@@ -66,6 +66,7 @@ public final class MainActivity extends Activity {
     private PgnLine atelierLine;
     private String atelierSource="";
     private boolean atelierViewing, atelierBotWhite;
+    private boolean boardFlipped;
     private boolean ceilingDragging;
     private JSONObject sacrificeRecords=new JSONObject();
 
@@ -136,6 +137,7 @@ public final class MainActivity extends Activity {
         trialCeiling=savedCeiling<0?null:Math.min(800,savedCeiling);
         trialDepth=Math.max(6,Math.min(16,prefs.getInt("gdTrialDepth",10)));
         trialMargin=Math.max(0,Math.min(50,prefs.getInt("gdTrialMargin",0)));
+        boardFlipped=prefs.getBoolean("gdBoardFlipped",false);
         try{sacrificeRecords=new JSONObject(prefs.getString("gdTrialJournal","{}"));}
         catch(org.json.JSONException ignored){sacrificeRecords=new JSONObject();}
         if(!prefs.getBoolean("gd-v041-preset",false)){
@@ -777,7 +779,7 @@ public final class MainActivity extends Activity {
         String[] items={gaugeLegendText(),depthLabel(),
             "Atelier PGN",
             arrowMode?"Quitter le mode flèches":"Tracer des flèches",
-            "Effacer les flèches","Journal des sacrifices"};
+            "Effacer les flèches","Journal des sacrifices","Retourner l’échiquier"};
         new AlertDialog.Builder(this).setTitle("Réglages de la partie")
             .setItems(items,(d,which)->{
                 if(which==0)chooseCeiling();
@@ -786,7 +788,16 @@ public final class MainActivity extends Activity {
                 else if(which==3)setArrowMode(!arrowMode);
                 else if(which==4){annotations.clear();invalidateAllBoards();}
                 else if(which==5)showSacrificeJournal();
+                else if(which==6)setBoardFlipped(!boardFlipped);
             }).setNegativeButton("Fermer",null).show();
+    }
+    private void setBoardFlipped(boolean flipped){
+        if(boardFlipped==flipped)return;
+        if(chessView!=null)chessView.cancelGesture();
+        if(fullscreenChessView!=null)fullscreenChessView.cancelGesture();
+        boardFlipped=flipped;
+        prefs.edit().putBoolean("gdBoardFlipped",flipped).apply();
+        invalidateAllBoards();
     }
     private void chooseDepth(){
         String[] options=new String[11];
@@ -903,7 +914,8 @@ public final class MainActivity extends Activity {
                     JSONObject snapshot=new JSONObject();
                     snapshot.put("fen",positions.get(0).fen())
                         .put("moves",android.text.TextUtils.join(" ",moves))
-                        .put("journal",sacrificeRecords.toString()).put("bot",botEnabled);
+                        .put("journal",sacrificeRecords.toString()).put("bot",botEnabled)
+                        .put("flipped",boardFlipped);
                     prefs.edit().putString("gdAtelierPrevious",snapshot.toString()).apply();
                 }
                 atelierLine=parsed;atelierSource=raw;
@@ -940,6 +952,7 @@ public final class MainActivity extends Activity {
     private void startAtelierAt(int ply,boolean botIsWhite){
         if(atelierLine==null)return;
         stopForAtelier();atelierViewing=false;atelierBotWhite=botIsWhite;
+        setBoardFlipped(botIsWhite);
         useAtelierPrefix(Math.max(0,Math.min(atelierLine.moves.size(),ply)));
         botEnabled=true;if(botSwitch!=null)botSwitch.setChecked(true);
         persistAtelier();refresh();analyzeDisplayed();scheduleBot();
@@ -952,6 +965,7 @@ public final class MainActivity extends Activity {
             JSONObject oldJournal=new JSONObject(snapshot.getString("journal"));
             stopForAtelier();atelierLine=null;atelierSource="";atelierViewing=false;atelierBotWhite=false;
             sacrificeRecords=oldJournal;
+            setBoardFlipped(snapshot.optBoolean("flipped",false));
             prefs.edit().remove("gdAtelierPgn").remove("gdAtelierPrevious")
                 .remove("gdAtelierViewing").remove("gdAtelierWhite")
                 .putString("baseFen",fen).putString("history",historyValue)
@@ -2179,7 +2193,8 @@ public final class MainActivity extends Activity {
             float cell=side/8f;char[] b=displayed().board;
             int[] last=highlightedSquares();
             for(int i=0;i<64;i++){
-                int x=i%8,y=i/8;float left=x*cell,top=y*cell;
+                int screen=BoardOrientation.map(i,boardFlipped);
+                int x=screen%8,y=screen/8;float left=x*cell,top=y*cell;
                 boolean light=(x+y)%2==0;
                 paint.setStyle(Paint.Style.FILL);
                 boolean source=i==last[0],dest=i==last[1],active=selected==i;
@@ -2203,19 +2218,20 @@ public final class MainActivity extends Activity {
                     paint.setTextSize(Math.max(dp(9),cell*.23f));
                     if(x==0){
                         paint.setTextAlign(Paint.Align.LEFT);
-                        canvas.drawText(String.valueOf((char)('8'-y)),left+cell*.045f,
+                        canvas.drawText(String.valueOf(BoardOrientation.rank(y,boardFlipped)),left+cell*.045f,
                             top+cell*.245f,paint);
                     }
                     if(y==7){
                         paint.setTextAlign(Paint.Align.RIGHT);
-                        canvas.drawText(String.valueOf((char)('a'+x)),left+cell*.95f,
+                        canvas.drawText(String.valueOf(BoardOrientation.file(x,boardFlipped)),left+cell*.95f,
                             top+cell*.94f,paint);
                     }
                 }
             }
             if(selected>=0){
                 for(ChessGame.Move m:ChessGame.legal(displayed()))if(m.from==selected){
-                    int x=m.to%8,y=m.to/8;
+                    int screen=BoardOrientation.map(m.to,boardFlipped);
+                    int x=screen%8,y=screen/8;
                     float cx=(x+.5f)*cell,cy=(y+.5f)*cell;
                     if(b[m.to]=='.'){
                         paint.setStyle(Paint.Style.FILL);paint.setColor(0xff263321);
@@ -2246,8 +2262,10 @@ public final class MainActivity extends Activity {
                 drawVector(canvas,cell,arrowStart,arrowEnd,arrowColor);
         }
         private void drawVector(Canvas canvas,float cell,int from,int to,int color){
-            float ax=(from%8+.5f)*cell,ay=(from/8+.5f)*cell;
-            float bx=(to%8+.5f)*cell,by=(to/8+.5f)*cell;
+            int a=BoardOrientation.map(from,boardFlipped),b=BoardOrientation.map(to,boardFlipped);
+            if(a<0||b<0)return;
+            float ax=(a%8+.5f)*cell,ay=(a/8+.5f)*cell;
+            float bx=(b%8+.5f)*cell,by=(b/8+.5f)*cell;
             float dx=bx-ax,dy=by-ay,d=(float)Math.hypot(dx,dy);
             if(d<cell*.5f)return;
             float ux=dx/d,uy=dy/d;
@@ -2286,7 +2304,8 @@ public final class MainActivity extends Activity {
             if(side<=0||x<gaugeWidth||y<0||y>=side||x>=getWidth())return -1;
             int file=(int)((x-gaugeWidth)*8/side);
             int rank=(int)(y*8/side);
-            return file>=0&&file<8&&rank>=0&&rank<8?rank*8+file:-1;
+            return file>=0&&file<8&&rank>=0&&rank<8?
+                BoardOrientation.map(rank*8+file,boardFlipped):-1;
         }
         @Override public boolean onTouchEvent(MotionEvent e){
             int action=e.getActionMasked();

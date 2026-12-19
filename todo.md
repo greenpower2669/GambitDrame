@@ -233,3 +233,11 @@ Les commits purement Markdown n'ont pas besoin de recompiler Android ; workflow 
 - [x] Repère, marge bornée et bouton Son dans les deux vues.
 - [x] 16 suites JVM via `scripts/test-jvm.sh` ; PGN réel vérifié hors dépôt.
 - [ ] Samsung : coller un PGN, rejouer depuis le 20e coup, dévier puis vérifier le relais moteur ; couper et rétablir le son pendant une partie.
+
+## GD-021 — Vérifications
+- [x] Taille et rotation logique du plateau, coordonnées et commandes de vue.
+- [x] 17 suites de tests JVM vertes avec `scripts/test-jvm.sh`.
+- [ ] Samsung : reprendre les Noirs, tester un glisser-déposer puis retourner la vue à la main.
+- [ ] Identité séparée `fr.gambitdrame.orientation` car l’ancien certificat privé
+      d’essai n’est pas disponible dans cette session. Coller à nouveau le PGN
+      dans l’application d’orientation ; Atelier existant laissé intact.

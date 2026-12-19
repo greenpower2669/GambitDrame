@@ -184,3 +184,9 @@ ligne, Stockfish reprend. Le plafond de l’essai normal est élargi par une mar
 de 0 à 0,50 pion, nulle au départ et inactive en mode Sans limite. Le filtre des
 sacrifices gratuits reste prioritaire. Le bouton Son coupe voix et effets et
 rétablit les choix précédents.
+
+## GD-021 — Vue de son camp
+Dans l’Atelier, choisir les Noirs place les Noirs en bas ; choisir les Blancs
+place les Blancs en bas. « Retourner l’échiquier » dans l’engrenage change la
+vue sans toucher à la partie. Les libellés, surlignages et gestes suivent le
+plateau ; le code couleur de la jauge reste inchangé.

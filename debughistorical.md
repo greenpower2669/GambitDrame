@@ -195,3 +195,9 @@ sortie de ligne et la marge bornée. Un vrai PGN fourni par Fab a été relu loc
 sur ses 50 demi-coups, sans ajouter ses données au dépôt public. L’essai ne
 gère pas un ensemble de plusieurs parties ni les arbres annotés. La vérification
 sur Samsung reste à faire.
+
+## GD-021 — Observation d’usage
+Fab rejoue une partie avec les Noirs mais, dans Atelier 0.4.11, le plateau
+reste orienté Blancs. Le test ajouté exerce les 64 correspondances
+écran–plateau ainsi que les coordonnées inversées. Le geste physique en
+plein écran reste à essayer sur Samsung.
