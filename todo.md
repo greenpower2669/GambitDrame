@@ -222,3 +222,8 @@ Les commits purement Markdown n'ont pas besoin de recompiler Android ; workflow 
 - [x] APK ARM64 construite par les outils Android SDK, signée en debug et vérifiée : `43f7587098a93c1158a263b16f38922442a31698fcaf4ab1ce88118580a4d1e7`. Les fichiers Stockfish et Piper de la prérelease 0.4.8 ont été repris avec leurs notices.
 - [ ] Vérifier la réactivité et la lecture sur Samsung, sur une courte partie à profondeur 10 puis 12 ; ouvrir le journal en fin de partie.
 - [ ] Évaluer les sacrifices positionnels sans récupération rapide ; aucune classification experte ou calibration Elo revendiquée.
+
+## GD-019 — Vérifications
+- [x] Palette et gestes intégrés ; suite JVM séparée du rendu.
+- [ ] Sur Samsung : comparer les six formes et coordonnées à distance de jeu, glisser une pièce en plein écran, vérifier le retour du menu sans déplacement involontaire.
+- [ ] La version `fr.gambitdrame.reperes` s’installe à côté de l’essai précédent ; les données et le réglage de l’ancien essai ne sont pas migrés.

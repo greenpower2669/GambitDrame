@@ -184,3 +184,6 @@
 - L’ancien niveau à 100 % était encore modulé par le signal rouge. Cas vérifié dans `GaugeTensorPolicy` : à mi-seuil rouge, le rang ciblé passe à 50 avant tirage. Cause exacte des coups constatés sur le téléphone non reproduite.
 - Essai du nouveau plafond : test rouge faute de politique existante, puis suite JVM verte. Inclut meilleur coup sans limite, meilleur coup sous plafond, dépassement contrôlé, écart déraisonnable, variante manquante, récupération et échange immédiat.
 - Pas de test physique ni de mesure de latence sur Samsung. La longueur de variante, la profondeur et le temps de calcul limitent l’interprétation du journal.
+
+## GD-019 — Retour visuel et mesure
+L’essai 0.4.9 s’ouvre sur le téléphone de Fab ; appréciation du curseur et des pions, mais ensemble encore difficile à lire. Le test numérique mesure un contraste minimal de 4,5:1 entre coordonnées et fond ; il ne remplace pas l’essai visuel du joueur. Les tests de geste couvrent toucher, glisser et annuler ; le défilement et l’ergonomie sont encore à vérifier sur appareil.

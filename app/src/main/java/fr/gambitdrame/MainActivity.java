@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
     private int trialDepth=10;
     private boolean ceilingDragging;
     private JSONObject sacrificeRecords=new JSONObject();
-    private Button depthButton;
+
     private SeekBar legacyPrecisionSlider;
     private TextView legacyPrecisionLabel;
     private boolean speechPending=false;
@@ -208,11 +208,7 @@ public final class MainActivity extends Activity {
         LinearLayout essentials=new LinearLayout(this);
         root.addView(essentials);
         button(essentials,"Plein écran",this::openFullscreenBoard);
-        depthButton=new Button(this);
-        depthButton.setText(depthLabel());
-        depthButton.setContentDescription(depthLabel()+" ; régler la profondeur de calcul");
-        depthButton.setOnClickListener(v->chooseDepth());
-        essentials.addView(depthButton,new LinearLayout.LayoutParams(0,-2,1));
+        button(essentials,"⚙ Réglages",this::showPlaySettings);
         button(root,"Journal des sacrifices",this::showSacrificeJournal);
         tacticalCheck=new CheckBox(this);
         tacticalCheck.setText("Garde-fou tactique (profondeur 11 → 12, toutes pièces)");
@@ -703,33 +699,30 @@ public final class MainActivity extends Activity {
         area.setOrientation(LinearLayout.VERTICAL);
         area.setGravity(Gravity.CENTER_VERTICAL);
         area.setPadding(dp(4),dp(10),dp(4),dp(16));
-        area.setBackgroundColor(0xfff7f7ef);
+        area.setBackgroundColor(0xff282923);
         TextView title=new TextView(this);
         title.setText("♟ GambitDrame · plein écran");
         title.setGravity(Gravity.CENTER);title.setTextSize(19);
-        title.setTextColor(Color.BLACK);area.addView(title);
+        title.setTextColor(0xfff8f2e3);area.addView(title);
         View space=new View(this);
         area.addView(space,new LinearLayout.LayoutParams(1,0,1));
         fullscreenChessView=new ChessView();
         fullscreenChessView.setEvaluation(lastWhiteCp,lastWhiteMate);
-        area.addView(fullscreenChessView,new LinearLayout.LayoutParams(-1,-2));
+        android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+        int maxBoardWidth=Math.min(metrics.widthPixels-dp(8),metrics.heightPixels-dp(108));
+        LinearLayout.LayoutParams boardLayout=new LinearLayout.LayoutParams(Math.max(dp(160),maxBoardWidth),-2);
+        boardLayout.gravity=Gravity.CENTER_HORIZONTAL;
+        area.addView(fullscreenChessView,boardLayout);
         View bottom=new View(this);
         area.addView(bottom,new LinearLayout.LayoutParams(1,0,1));
         LinearLayout controls=new LinearLayout(this);
         controls.setOrientation(LinearLayout.HORIZONTAL);
         area.addView(controls);
-        fullscreenArrowsButton=new Button(this);
-        fullscreenArrowsButton.setText(arrowMode?"✓ Flèches : ON":"↗ Flèches : OFF");
-        controls.addView(fullscreenArrowsButton,new LinearLayout.LayoutParams(0,-2,1));
-        fullscreenArrowsButton.setOnClickListener(v->setArrowMode(!arrowMode));
-        button(controls,"Effacer",()->{
-            annotations.clear();
-            if(chessView!=null)chessView.invalidate();
-            if(fullscreenChessView!=null)fullscreenChessView.invalidate();
-        });
+        button(controls,"⚙ Réglages",this::showPlaySettings);
         button(controls,"Quitter ⤢",dialog::dismiss);
         dialog.setContentView(area);
         dialog.setOnDismissListener(d->{
+            if(fullscreenChessView!=null)fullscreenChessView.cancelGesture();
             fullscreenDialog=null;fullscreenChessView=null;fullscreenArrowsButton=null;
             if(chessView!=null)chessView.invalidate();
         });
@@ -767,6 +760,21 @@ public final class MainActivity extends Activity {
         invalidateAllBoards();
         scheduleBot();
     }
+    private void showPlaySettings(){
+        String[] items={gaugeLegendText(),depthLabel(),
+            prefs.getBoolean("voiceOn",true)?"Couper la voix":"Activer la voix",
+            arrowMode?"Quitter le mode flèches":"Tracer des flèches",
+            "Effacer les flèches","Journal des sacrifices"};
+        new AlertDialog.Builder(this).setTitle("Réglages de la partie")
+            .setItems(items,(d,which)->{
+                if(which==0)chooseCeiling();
+                else if(which==1)chooseDepth();
+                else if(which==2&&audio!=null)audio.setVoiceOn(!prefs.getBoolean("voiceOn",true));
+                else if(which==3)setArrowMode(!arrowMode);
+                else if(which==4){annotations.clear();invalidateAllBoards();}
+                else if(which==5)showSacrificeJournal();
+            }).setNegativeButton("Fermer",null).show();
+    }
     private void chooseDepth(){
         String[] options=new String[11];
         for(int i=0;i<options.length;i++)options[i]=""+(i+6);
@@ -774,8 +782,7 @@ public final class MainActivity extends Activity {
             .setSingleChoiceItems(options,trialDepth-6,(dialog,which)->{
                 trialDepth=which+6;
                 prefs.edit().putInt("gdTrialDepth",trialDepth).apply();
-                depthButton.setText(depthLabel());
-                depthButton.setContentDescription(depthLabel()+" ; régler la profondeur de calcul");
+
                 dialog.dismiss();reviseTrialSearch();
             }).setNegativeButton("Annuler",null).show();
     }
@@ -1882,6 +1889,23 @@ public final class MainActivity extends Activity {
         }
         private final int gaugeWidth=dp(38);
         private boolean draggingCap;
+        private BoardGesture gesture;
+        private boolean gestureMayDrag;
+        private float ghostX,ghostY;
+        private long gestureRevision;
+        private boolean ghostVisible(){return gestureMayDrag&&gesture!=null&&gesture.dragging()
+            &&gestureRevision==revision&&gesture.from>=0;}
+        private void cancelGesture(){
+            gesture=null;gestureMayDrag=false;
+            if(draggingCap){
+                draggingCap=false;ceilingDragging=false;
+                int saved=prefs.getInt("gdTrialCeiling",-1);
+                trialCeiling=saved<0?null:saved;
+                reviseTrialSearch();
+            }
+            if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
+            invalidate();
+        }
         ChessView(){
             super(MainActivity.this);
             setContentDescription("Échiquier tactile avec jauge Stockfish. Alternative accessible : saisir e2e4.");
@@ -1975,34 +1999,60 @@ public final class MainActivity extends Activity {
                 int x=i%8,y=i/8;float left=x*cell,top=y*cell;
                 boolean light=(x+y)%2==0;
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(light?0xffeee2c9:0xff536f6a);
+                boolean source=i==last[0],dest=i==last[1],active=selected==i;
+                paint.setColor(BoardPalette.square(light,source,dest,active));
                 canvas.drawRect(left,top,left+cell,top+cell,paint);
-                if(i==last[0]||i==last[1]){
-                    // Bold contrasting square corners remain visible on light and dark
-                    // squares without covering the wooden piece or colored arrows.
+                if(dest||active){
                     paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(Math.max(dp(3),cell*.07f));
-                    paint.setColor(i==last[0]?0xff1861c9:0xffffa50c);
-                    float inset=cell*.055f;
-                    canvas.drawRoundRect(left+inset,top+inset,
-                        left+cell-inset,top+cell-inset,cell*.11f,cell*.11f,paint);
+                    paint.setStrokeWidth(Math.max(dp(2),cell*.045f));
+                    paint.setColor(0xff333c23);
+                    float inset=cell*.038f;
+                    canvas.drawRect(left+inset,top+inset,left+cell-inset,top+cell-inset,paint);
                     paint.setStyle(Paint.Style.FILL);
                 }
-                if(selected==i){
-                    paint.setColor(0xfffac740);
-                    canvas.drawRect(left+2,top+2,left+cell-2,top+cell-2,paint);
-                }
                 char piece=b[i];
-                if(piece!='.')ClairPieces.draw(canvas,piece,left,top,cell,paint);
+                if(piece!='.'&&(!ghostVisible()||gesture.from!=i))
+                    ClairPieces.draw(canvas,piece,left,top,cell,paint);
+                if(x==0||y==7){
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(BoardPalette.coordinate(light,source||dest||active));
+                    paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+                    paint.setTextSize(Math.max(dp(9),cell*.23f));
+                    if(x==0){
+                        paint.setTextAlign(Paint.Align.LEFT);
+                        canvas.drawText(String.valueOf((char)('8'-y)),left+cell*.045f,
+                            top+cell*.245f,paint);
+                    }
+                    if(y==7){
+                        paint.setTextAlign(Paint.Align.RIGHT);
+                        canvas.drawText(String.valueOf((char)('a'+x)),left+cell*.95f,
+                            top+cell*.94f,paint);
+                    }
+                }
             }
             if(selected>=0){
-                paint.setStyle(Paint.Style.FILL);paint.setColor(0x9996d644);
                 for(ChessGame.Move m:ChessGame.legal(displayed()))if(m.from==selected){
                     int x=m.to%8,y=m.to/8;
-                    canvas.drawCircle((x+.5f)*cell,(y+.5f)*cell,cell*.13f,paint);
+                    float cx=(x+.5f)*cell,cy=(y+.5f)*cell;
+                    if(b[m.to]=='.'){
+                        paint.setStyle(Paint.Style.FILL);paint.setColor(0xff263321);
+                        canvas.drawCircle(cx,cy,cell*.105f,paint);
+                        paint.setColor(0xfff6f0cf);canvas.drawCircle(cx,cy,cell*.055f,paint);
+                    }else{
+                        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(dp(2),cell*.055f));
+                        paint.setColor(0xfff8cc56);
+                        canvas.drawRect(x*cell+cell*.07f,y*cell+cell*.07f,
+                            (x+1)*cell-cell*.07f,(y+1)*cell-cell*.07f,paint);
+                        paint.setStyle(Paint.Style.FILL);
+                    }
                 }
             }
             drawArrows(canvas,cell);
+            if(ghostVisible()){
+                char moving=b[gesture.from];
+                if(moving!='.'&&Character.isUpperCase(moving)==displayed().white)
+                    ClairPieces.draw(canvas,moving,ghostX-gaugeWidth-cell*.5f,ghostY-cell*.5f,cell,paint);
+            }
             canvas.restore();
         }
         private void drawArrows(Canvas canvas,float cell){
@@ -2126,10 +2176,39 @@ public final class MainActivity extends Activity {
                 if(action==MotionEvent.ACTION_CANCEL){arrowStart=-1;arrowEnd=-1;getParent().requestDisallowInterceptTouchEvent(false);invalidate();return true;}
                 return true;
             }
-            if(action!=MotionEvent.ACTION_UP)return true;
-            int sq=squareAt(e.getX(),e.getY());
-            if(sq>=0)choose(sq);
-            performClick();return true;
+            if(action==MotionEvent.ACTION_DOWN){
+                int from=squareAt(e.getX(),e.getY());
+                char piece=from<0?'.':displayed().board[from];
+                gesture=new BoardGesture(from,e.getX(),e.getY(),
+                    android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop());
+                gestureMayDrag=piece!='.'&&Character.isUpperCase(piece)==displayed().white
+                    &&(trialMode||!review.reviewing()&&!finished()&&(!botEnabled||current().white));
+                gestureRevision=revision;
+                ghostX=e.getX();ghostY=e.getY();
+                if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){
+                cancelGesture();return true;
+            }
+            if(gesture==null)return true;
+            if(action==MotionEvent.ACTION_MOVE){
+                ghostX=e.getX();ghostY=e.getY();gesture.move(ghostX,ghostY);invalidate();return true;
+            }
+            if(action==MotionEvent.ACTION_UP){
+                int sq=squareAt(e.getX(),e.getY());
+                gesture.move(e.getX(),e.getY());
+                int kind=gesture.release(sq),from=gesture.from;
+                boolean fresh=revision==gestureRevision,movable=gestureMayDrag;
+                cancelGesture();
+                if(!fresh)return true;
+                if(kind==BoardGesture.TAP)choose(sq);
+                else if(kind==BoardGesture.DRAG&&movable){
+                    selected=from;choose(sq);invalidateAllBoards();
+                }
+                performClick();
+            }
+            return true;
         }
         @Override public boolean performClick(){super.performClick();return true;}
     }

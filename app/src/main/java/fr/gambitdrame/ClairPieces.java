@@ -56,13 +56,13 @@ final class ClairPieces {
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStyle(Paint.Style.FILL);p.setColor(0x44302014);
         c.save();c.translate(2,4);c.drawPath(SHAPES[index],p);c.restore();
-        p.setColor(light?0xfffff3d9:0xff162727);
+        p.setColor(BoardPalette.pieceFill(light));
         c.drawPath(SHAPES[index],p);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3.2f);
-        p.setColor(light?0xff253835:0xffead5a9);
+        p.setColor(BoardPalette.pieceOutline(light));
         c.drawPath(SHAPES[index],p);
         p.setStrokeWidth(3.1f);
-        p.setColor(light?0xff6b5433:0xfff0cc85);
+        p.setColor(BoardPalette.pieceDetail(light));
         c.drawPath(DETAILS[index],p);
         c.restore();p.setStyle(Paint.Style.FILL);
     }

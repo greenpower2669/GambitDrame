@@ -176,3 +176,6 @@
 - `MainActivity.ChessView` : un repère de plafond tactile dans 38 dp, vue carrée en 2D et `ClairPieces` (six dessins Canvas originaux). Le bouton du plafond offre une alternative native à la glisse ; profondeur et journal ont leurs propres accès.
 - `StockfishBridge.chooseWithCap` → MultiPV à profondeur choisie → `CapPolicy` (candidats, validation géométrique de la variante, bilan matériel). `StockfishOpponent.Result.capDecision` transporte l’explication ; l’ancien contrôle FEN/révision précède l’écriture du journal et le jeu du coup.
 - Journal dans les préférences privées de l’app d’essai, indexé par demi-coup et évacué à l’annulation ou au remplacement de partie. L’identifiant d’installation suffixé sépare ces données de celles de la version historique.
+
+## GD-019 — Palette, geste et menu
+`BoardPalette` (contraste testé) alimente `ChessView.onDraw` et `ClairPieces`. `BoardGesture` classe toucher, glisser ou annuler ; `ChessView` empêche l’interception du geste, dessine l’aperçu sous le doigt et appelle `choose` pour la légalité et la promotion. Une révision intervenue pendant le geste annule celui-ci. `showPlaySettings` donne les mêmes réglages depuis l’écran principal et le plein écran.

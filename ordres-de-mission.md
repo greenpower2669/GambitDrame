@@ -163,3 +163,7 @@ Référence v0.4.5 ; conserver toutes les fonctionnalités, réglages et sauvega
 - Fab a approuvé un essai à côté du jeu existant, réajustable : plateau vu de dessus, pièces soignées et lisibles, jauge à gauche avec plafond choisi par glisser, profondeur séparée, pas de prétention Elo.
 - Sans limite, aucun frein caché. Écarter les sacrifices gratuits dus au plafond ; pour un sacrifice détecté, conserver le calcul vérifiable avant le coup et montrer après la partie comment la réponse réelle a changé la suite.
 - Statut : essai implémenté sur une branche distincte, validation physique Samsung ouverte. Le suffixe d’installation `essai` ne change pas l’identité de l’application historique.
+
+## GD-019 — Repères familiers et plein écran (Fab, 19 décembre 2026)
+- Après installation de l’essai, Fab aime le curseur et les pions mais trouve le plateau encore difficile à lire. Il demande des repères graphiques proches de son échiquier de référence, un plein écran stable pendant le glisser-déposer et des réglages sous un engrenage.
+- Statut : essai séparé du précédent. Pas de modification du moteur, du plafond ou de la profondeur dans ce lot ; aucun visuel tiers incorporé.
